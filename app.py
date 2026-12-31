@@ -218,6 +218,19 @@ def init_db():
                 paid INTEGER NOT NULL DEFAULT 0,
                 memo TEXT NOT NULL DEFAULT ''
             );
+            CREATE TABLE IF NOT EXISTS promotions (
+                id TEXT PRIMARY KEY,
+                month TEXT NOT NULL,
+                title TEXT NOT NULL,
+                target_value INTEGER NOT NULL DEFAULT 0,
+                current_value INTEGER NOT NULL DEFAULT 0,
+                unit TEXT NOT NULL DEFAULT '건',
+                reward TEXT NOT NULL DEFAULT '',
+                deadline TEXT NOT NULL DEFAULT '',
+                memo TEXT NOT NULL DEFAULT '',
+                sort_order INTEGER NOT NULL DEFAULT 0,
+                updated_at TEXT NOT NULL DEFAULT ''
+            );
             """
         )
         # Lightweight migration for DBs created before pnl_branch.tax / .payback existed
@@ -652,6 +665,24 @@ def api_me():
             meet_to_dict(r)
             for r in conn.execute("SELECT * FROM meetings ORDER BY date DESC, id DESC").fetchall()
         ]
+        promos = [
+            {
+                "id": r["id"],
+                "month": r["month"],
+                "title": r["title"],
+                "targetValue": r["target_value"],
+                "currentValue": r["current_value"],
+                "unit": r["unit"],
+                "reward": r["reward"],
+                "deadline": r["deadline"],
+                "memo": r["memo"],
+                "sortOrder": r["sort_order"],
+                "updatedAt": r["updated_at"],
+            }
+            for r in conn.execute(
+                "SELECT * FROM promotions ORDER BY month DESC, sort_order ASC, id DESC"
+            ).fetchall()
+        ]
         today = today_kst()
         att_rows = conn.execute(
             """SELECT a.date, a.staff_id, a.clock_in, a.clock_out, a.note, s.name, s.role
@@ -790,6 +821,7 @@ def api_me():
                 posts=posts_out,
                 paybacks=paybacks_out,
                 schedules=scheds,
+                promotions=promos,
                 meetings=meets,
                 todayAttendance=all_today_att,
                 recentAttendance=recent_att,
@@ -858,6 +890,7 @@ def api_me():
             dailyCloses=[dc_to_dict(r) for r in my_dc_rows],
             posts=posts_out,
             schedules=shared_scheds,
+            promotions=promos,
             meetings=meets,
             myTodayAttendance=my_att_today,
             myRecentAttendance=my_recent_att,
@@ -1061,6 +1094,61 @@ def api_schedule_delete(scid):
     conn = get_conn()
     try:
         conn.execute("DELETE FROM schedules WHERE id=?", (scid,))
+        conn.commit()
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@app.post("/api/promotion")
+def api_promotion_save():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 프로모션을 등록·수정할 수 있습니다."), 403
+    init_db()
+    d = request.get_json(silent=True) or {}
+    title = str(d.get("title", "")).strip()
+    if not title:
+        return jsonify(ok=False, error="프로모션 제목을 입력해 주세요."), 400
+    pid = str(d.get("id", "")).strip() or ("pr_" + secrets.token_hex(4))
+    month = str(d.get("month", "")).strip() or today_kst()[:7]
+    target_val = max(0, _to_int(d.get("targetValue", 0)))
+    current_val = max(0, _to_int(d.get("currentValue", 0)))
+    unit = str(d.get("unit", "건")).strip() or "건"
+    reward = str(d.get("reward", "")).strip()
+    deadline = str(d.get("deadline", "")).strip()
+    memo = str(d.get("memo", "")).strip()
+    updated_at = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO promotions (id, month, title, target_value, current_value, unit, reward, deadline, memo, sort_order, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+               ON CONFLICT(id) DO UPDATE SET
+                 month=excluded.month,
+                 title=excluded.title,
+                 target_value=excluded.target_value,
+                 current_value=excluded.current_value,
+                 unit=excluded.unit,
+                 reward=excluded.reward,
+                 deadline=excluded.deadline,
+                 memo=excluded.memo,
+                 updated_at=excluded.updated_at""",
+            (pid, month, title, target_val, current_val, unit, reward, deadline, memo, updated_at),
+        )
+        conn.commit()
+        return jsonify(ok=True, id=pid)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/promotion/<pid>")
+def api_promotion_delete(pid):
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 프로모션을 삭제할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute("DELETE FROM promotions WHERE id=?", (pid,))
         conn.commit()
         return jsonify(ok=True)
     finally:
@@ -1817,6 +1905,8 @@ def api_admin_export_json():
         meet_out = [dict(r) for r in meet_rows]
         post_rows = conn.execute("SELECT * FROM posts ORDER BY created_at DESC, id DESC").fetchall()
         post_out = [dict(r) for r in post_rows]
+        promo_rows = conn.execute("SELECT * FROM promotions ORDER BY month DESC, sort_order ASC, id DESC").fetchall()
+        promo_out = [dict(r) for r in promo_rows]
         payload = {
             "exportedAt": today_kst(),
             "mode": "merge",
@@ -1826,6 +1916,7 @@ def api_admin_export_json():
             "payroll": pay_out,
             "pnl": pnl_out,
             "schedules": sched_out,
+            "promotions": promo_out,
             "meetings": meet_out,
             "posts": post_out,
         }

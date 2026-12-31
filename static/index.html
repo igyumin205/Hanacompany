@@ -572,6 +572,7 @@
           <button type="button" class="chip" data-filter="meeting">미팅</button>
           <button type="button" class="chip" data-filter="booking">예약·일정</button>
         </div>
+        <div id="promoCardWrap" style="margin-bottom:12px;"></div>
         <div class="card" id="dayOffCalCard" style="padding:14px 10px;margin-bottom:12px;">
           <div class="section-head" style="margin:0 4px 10px;">
             <h2 style="font-size:15px;">📅 전체 휴무표 달력</h2>
@@ -861,6 +862,7 @@
     me: null,
     myPayroll: null,
     schedules: [],
+    promotions: [],
     meetings: [],
     todayAttendance: {},
     recentAttendance: [],
@@ -950,7 +952,7 @@
     previewStaffId = null;
     state = {
       ...state, role: null, bound: false, staff: [], payroll: {}, pnlBranches: {},
-      dailyCloses: [], posts: [], paybacks: [], schedules: [], meetings: [], me: null, myPayroll: null,
+      dailyCloses: [], posts: [], paybacks: [], schedules: [], promotions: [], meetings: [], me: null, myPayroll: null,
       todayAttendance: {}, recentAttendance: [], myTodayAttendance: { clockIn: '', clockOut: '' },
       myRecentAttendance: [], teamTodayAttendance: []
     };
@@ -2193,6 +2195,167 @@
     });
   }
 
+  function renderPromotions(mode) {
+    const wrap = $('#promoCardWrap');
+    if (!wrap) return;
+    const all = state.promotions || [];
+    const active = all.filter((p) => !p.month || p.month === currentMonth);
+    const list = active.length ? active : [];
+    const isOwner = mode === 'owner';
+
+    const itemsHtml = list.length ? list.map((p) => {
+      const target = Math.max(0, Number(p.targetValue || 0));
+      const current = Math.max(0, Number(p.currentValue || 0));
+      const pct = target > 0 ? Math.round((current / target) * 100) : (current > 0 ? 100 : 0);
+      const barW = Math.min(100, Math.max(0, pct));
+      const done = target > 0 && current >= target;
+      const remain = Math.max(0, target - current);
+      const over = Math.max(0, current - target);
+      const unit = esc(p.unit || '건');
+      let ddayText = '';
+      if (p.deadline && /^\d{4}-\d{2}-\d{2}$/.test(p.deadline)) {
+        const diff = Math.ceil((new Date(p.deadline + 'T23:59:59+09:00') - Date.now()) / 86400000);
+        if (diff > 0) ddayText = `D-${diff}`;
+        else if (diff === 0) ddayText = 'D-DAY';
+        else ddayText = `마감`;
+      }
+      return `
+        <div style="background:linear-gradient(145deg,rgba(229,200,120,0.09),rgba(21,23,28,0.96) 55%);border:1px solid ${done ? 'rgba(229,200,120,0.58)' : 'rgba(229,200,120,0.28)'};border-radius:14px;padding:13px 13px 12px;margin-top:9px;box-shadow:0 6px 18px rgba(0,0,0,0.28);">
+          <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
+            <div style="min-width:0;flex:1;">
+              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+                <span style="font-size:14px;font-weight:800;color:#F8F4E8;letter-spacing:-0.02em;">${esc(p.title)}</span>
+                ${done ? `<span style="font-size:10px;font-weight:800;color:#0C0D10;background:linear-gradient(135deg,#F5E1A4,#E5C878);border-radius:999px;padding:2px 7px;">달성 완료 🎉</span>` : ''}
+                ${ddayText ? `<span style="font-size:10px;font-weight:700;color:#E5C878;background:rgba(229,200,120,0.14);border:1px solid rgba(229,200,120,0.32);border-radius:999px;padding:1px 7px;">${esc(ddayText)}</span>` : ''}
+              </div>
+              ${p.reward ? `<div style="margin-top:5px;font-size:11.5px;color:#E5C878;font-weight:700;">🎁 ${esc(p.reward)}</div>` : ''}
+            </div>
+            <div style="text-align:right;flex-shrink:0;">
+              <div style="font-size:24px;font-weight:900;line-height:1;letter-spacing:-0.03em;color:${done ? '#F5E1A4' : '#E5C878'};font-variant-numeric:tabular-nums;">${pct}<span style="font-size:13px;font-weight:800;margin-left:1px;">%</span></div>
+            </div>
+          </div>
+          <div style="margin-top:10px;height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;border:1px solid rgba(229,200,120,0.16);">
+            <div style="height:100%;width:${barW}%;border-radius:999px;background:${done ? 'linear-gradient(90deg,#D4AF37,#F5E1A4,#FFFFFF)' : 'linear-gradient(90deg,#9E7E2E,#E5C878,#F5E1A4)'};box-shadow:0 0 12px rgba(229,200,120,0.45);transition:width 0.35s ease;"></div>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11.5px;color:var(--quiet);font-variant-numeric:tabular-nums;">
+            <span>현재 <b style="color:var(--text);">${fmt(current)}${unit}</b> / 목표 <b style="color:var(--text);">${fmt(target)}${unit}</b></span>
+            <span style="color:${done ? '#F5E1A4' : '#C9C4B5'};font-weight:700;">${done ? (over > 0 ? `초과 +${fmt(over)}${unit}` : '목표 100% 달성') : `남은 ${fmt(remain)}${unit}`}</span>
+          </div>
+          ${p.memo ? `<div style="margin-top:6px;font-size:11px;color:var(--quiet);line-height:1.45;">${esc(p.memo)}</div>` : ''}
+          ${isOwner ? `
+          <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
+            <button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="-1" style="min-width:38px;">-1</button>
+            <button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="1" style="min-width:38px;">+1</button>
+            <button type="button" class="edit-pill" data-edit-promo="${esc(p.id)}">수정</button>
+          </div>` : ''}
+        </div>`;
+    }).join('') : `<div style="margin-top:8px;padding:12px;border-radius:12px;background:var(--fill);color:var(--quiet);font-size:12px;text-align:center;">${isOwner ? '아직 등록된 프로모션이 없어요. 오른쪽 위 [+ 프로모션]으로 목표를 걸어 보세요.' : '이번 달 진행 중인 프로모션이 없습니다.'}</div>`;
+
+    wrap.innerHTML = `
+      <div class="card" style="padding:14px 12px;border:1px solid rgba(229,200,120,0.28);background:linear-gradient(180deg,rgba(229,200,120,0.06),#15171C 45%);">
+        <div class="section-head" style="margin:0 2px;">
+          <h2 style="font-size:15px;">🏆 프로모션 · 목표 달성률</h2>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span style="font-size:11.5px;color:#E5C878;font-weight:700;">${esc(currentMonth.replace('-', '.'))}</span>
+            ${isOwner ? `<button type="button" class="btn btn-sm btn-key" id="addPromoBtn" style="min-height:30px;padding:0 11px;font-size:12px;white-space:nowrap;">+ 프로모션</button>` : ''}
+          </div>
+        </div>
+        ${itemsHtml}
+      </div>`;
+
+    if (isOwner) {
+      const addBtn = $('#addPromoBtn');
+      if (addBtn) addBtn.addEventListener('click', () => openPromoSheet(null));
+      $$('[data-edit-promo]').forEach((b) => b.addEventListener('click', () => openPromoSheet(b.dataset.editPromo)));
+      $$('[data-promo-step]').forEach((b) => b.addEventListener('click', async () => {
+        const obj = (state.promotions || []).find((x) => x.id === b.dataset.promoStep);
+        if (!obj) return;
+        const delta = Number(b.dataset.delta || 0);
+        const nextVal = Math.max(0, Number(obj.currentValue || 0) + delta);
+        try {
+          await apiFetch('api/promotion', { method: 'POST', body: JSON.stringify({ ...obj, currentValue: nextVal }) });
+          await loadData();
+          toast(`${obj.title}: ${fmt(nextVal)}${obj.unit || '건'}`);
+        } catch (e) { toast(e.message); }
+      }));
+    }
+  }
+
+  function openPromoSheet(promoId) {
+    const existing = promoId ? (state.promotions || []).find((x) => x.id === promoId) : null;
+    const item = existing || {
+      id: '', month: currentMonth, title: '', targetValue: 100, currentValue: 0,
+      unit: '건', reward: '', deadline: '', memo: ''
+    };
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '🏆 프로모션 수정' : '🏆 새 프로모션 등록'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn">닫기</button>
+      </div>
+      <div class="field"><label for="prTitle">프로모션 제목</label><input class="input" id="prTitle" value="${esc(item.title)}" placeholder="예: 1월 전매장 개통 목표 달성"></div>
+      <div class="form-grid-2">
+        <div class="field"><label for="prMonth">적용 월</label><input class="input" id="prMonth" type="month" value="${esc(item.month || currentMonth)}"></div>
+        <div class="field"><label for="prDeadline">마감일 (선택)</label><input class="input" id="prDeadline" type="date" value="${esc(item.deadline || '')}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field"><label for="prCurrent">현재 달성치</label><input class="input" id="prCurrent" type="number" inputmode="numeric" value="${esc(item.currentValue)}"></div>
+        <div class="field"><label for="prTarget">목표치</label><input class="input" id="prTarget" type="number" inputmode="numeric" value="${esc(item.targetValue)}"></div>
+      </div>
+      <div class="form-grid-2">
+        <div class="field"><label for="prUnit">단위</label><input class="input" id="prUnit" value="${esc(item.unit || '건')}" placeholder="건, 만원, 명 등"></div>
+        <div class="field"><label for="prReward">달성 보상 (선택)</label><input class="input" id="prReward" value="${esc(item.reward || '')}" placeholder="예: 회식비 50만원"></div>
+      </div>
+      <div class="field"><label for="prMemo">세부 기준 / 메모 (선택)</label><textarea class="textarea" id="prMemo" rows="2" placeholder="예: 전매장 신규·번이 합산 기준">${esc(item.memo || '')}</textarea></div>
+      <div id="prPreview" style="margin:6px 0 12px;padding:10px 12px;border-radius:11px;background:rgba(229,200,120,0.08);border:1px solid rgba(229,200,120,0.28);font-size:12.5px;color:#E5C878;font-weight:700;text-align:center;"></div>
+      <div class="btn-row">
+        ${existing ? `<button type="button" class="btn btn-danger" id="prDelBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="prSaveBtn">${existing ? '저장' : '등록'}</button>
+      </div>
+    `);
+    const updatePreview = () => {
+      const c = Math.max(0, Number($('#prCurrent').value || 0));
+      const t = Math.max(0, Number($('#prTarget').value || 0));
+      const u = ($('#prUnit').value || '건').trim();
+      const pct = t > 0 ? Math.round((c / t) * 100) : 0;
+      $('#prPreview').textContent = `미리보기: ${fmt(c)}${u} / ${fmt(t)}${u} · 달성률 ${pct}%`;
+    };
+    ['#prCurrent', '#prTarget', '#prUnit'].forEach((sel) => $(sel).addEventListener('input', updatePreview));
+    updatePreview();
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#prSaveBtn').addEventListener('click', async () => {
+      const title = $('#prTitle').value.trim();
+      if (!title) { toast('제목을 입력해 주세요'); return; }
+      try {
+        await apiFetch('api/promotion', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: item.id,
+            month: $('#prMonth').value || currentMonth,
+            title,
+            deadline: $('#prDeadline').value || '',
+            currentValue: Number($('#prCurrent').value || 0),
+            targetValue: Number($('#prTarget').value || 0),
+            unit: $('#prUnit').value.trim() || '건',
+            reward: $('#prReward').value.trim(),
+            memo: $('#prMemo').value.trim(),
+          })
+        });
+        closeSheet();
+        await loadData();
+        toast(existing ? '프로모션을 수정했어요' : '프로모션을 등록했어요');
+      } catch (e) { toast(e.message); }
+    });
+    const delBtn = $('#prDelBtn');
+    if (delBtn) delBtn.addEventListener('click', async () => {
+      try {
+        await apiFetch(`api/promotion/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+        closeSheet();
+        await loadData();
+        toast('프로모션을 삭제했어요');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
   function renderDayOffCalendar() {
     const gridEl = $('#dayOffCalGrid');
     const lblEl = $('#calMonthLabel');
@@ -2202,14 +2365,22 @@
     const firstDay = new Date(yr, mo - 1, 1).getDay();
     const daysInMonth = new Date(yr, mo, 0).getDate();
     const offMap = {};
+    const offItemsMap = {};
+    const otherItemsMap = {};
     (state.schedules || []).forEach((s) => {
       if (!s.date || !s.date.startsWith(currentMonth)) return;
-      const isOff = s.type === 'off' || String(s.title || '').includes('휴무');
-      if (!isOff) return;
       const d = Number(s.date.slice(8, 10));
-      if (!offMap[d]) offMap[d] = [];
-      const nm = String(s.staff || s.title || '').replace(/휴무/g, '').trim() || '직원';
-      if (!offMap[d].includes(nm)) offMap[d].push(nm);
+      const isOff = s.type === 'off' || String(s.title || '').includes('휴무');
+      if (isOff) {
+        if (!offMap[d]) offMap[d] = [];
+        if (!offItemsMap[d]) offItemsMap[d] = [];
+        offItemsMap[d].push(s);
+        const nm = String(s.staff || s.title || '').replace(/휴무/g, '').trim() || '직원';
+        if (!offMap[d].includes(nm)) offMap[d].push(nm);
+      } else {
+        if (!otherItemsMap[d]) otherItemsMap[d] = [];
+        otherItemsMap[d].push(s);
+      }
     });
     const dows = ['일','월','화','수','목','금','토'];
     let html = `<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;">`;
@@ -2221,13 +2392,15 @@
     for (let d = 1; d <= daysInMonth; d++) {
       const names = offMap[d] || [];
       const hasOff = names.length > 0;
+      const hasOther = (otherItemsMap[d] || []).length > 0;
       const ymd = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
       const dow = (firstDay + d - 1) % 7;
       const dCol = dow === 0 ? '#f87171' : dow === 6 ? '#60a5fa' : 'var(--text)';
       html += `<button type="button" data-cal-day="${ymd}" style="appearance:none;background:${hasOff ? 'rgba(229,200,120,0.14)' : 'var(--fill)'};border:1px solid ${hasOff ? 'rgba(229,200,120,0.42)' : 'transparent'};border-radius:10px;padding:5px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:${dCol};min-width:0;">
-        <span style="font-size:11px;font-weight:700;line-height:1;">${d}</span>
-        ${names.slice(0, 2).map((n) => `<span style="font-size:9px;font-weight:700;color:#E5C878;background:rgba(17,18,20,0.75);border-radius:5px;padding:1px 3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n)}</span>`).join('')}
-        ${names.length > 2 ? `<span style="font-size:8.5px;color:#E5C878;">+${names.length - 2}</span>` : ''}
+        <span style="font-size:11px;font-weight:700;line-height:1;pointer-events:none;">${d}</span>
+        ${names.slice(0, 2).map((n) => `<span style="font-size:9px;font-weight:700;color:#E5C878;background:rgba(17,18,20,0.75);border-radius:5px;padding:1px 3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;pointer-events:none;">${esc(n)}</span>`).join('')}
+        ${names.length > 2 ? `<span style="font-size:8.5px;color:#E5C878;pointer-events:none;">+${names.length - 2}</span>` : ''}
+        ${!hasOff && hasOther ? `<span style="width:4px;height:4px;border-radius:999px;background:rgba(229,200,120,0.65);margin-top:3px;pointer-events:none;"></span>` : ''}
       </button>`;
     }
     html += `</div>`;
@@ -2235,13 +2408,43 @@
     $$('[data-cal-day]').forEach((btn) => btn.addEventListener('click', () => {
       const ymd = btn.dataset.calDay;
       const dNum = Number(ymd.slice(8, 10));
-      const names = offMap[dNum] || [];
+      const offItems = offItemsMap[dNum] || [];
+      const otherItems = otherItemsMap[dNum] || [];
+      const modeNow = effectiveMode();
+      const myName = modeNow === 'member' ? (state.me?.name || '') : '';
+      const offHtml = offItems.length ? offItems.map((it) => {
+        const who = it.staff && it.staff !== '전체' ? it.staff : (String(it.title || '').replace(/휴무/g, '').trim() || '직원');
+        const note = String(it.title || '').trim();
+        const canCancel = modeNow === 'member' && it.staff === myName;
+        return `<div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:10px 12px;border-radius:11px;background:rgba(229,200,120,0.12);border:1px solid rgba(229,200,120,0.34);margin-bottom:7px;">
+          <div style="min-width:0;">
+            <div style="font-size:14px;font-weight:800;color:#E5C878;">${esc(who)} <span style="font-size:11.5px;font-weight:700;color:var(--text);">휴무</span></div>
+            ${note && note !== `${who} 휴무` ? `<div style="font-size:11.5px;color:var(--quiet);margin-top:2px;">${esc(note)}</div>` : ''}
+          </div>
+          ${modeNow === 'owner' ? `<button type="button" class="edit-pill" data-cal-edit="${esc(it.id)}">수정</button>` : (canCancel ? `<button type="button" class="edit-pill" data-cal-del="${esc(it.id)}" style="color:#f87171;border-color:rgba(248,113,113,0.4);">취소</button>` : '')}
+        </div>`;
+      }).join('') : `<div class="empty" style="margin-bottom:12px;">이 날은 등록된 휴무가 없어요.</div>`;
+
+      const otherHtml = otherItems.length ? `
+        <div style="margin:12px 0 6px;font-size:12px;font-weight:700;color:var(--quiet);">이 날의 다른 스케줄 (${otherItems.length}건)</div>
+        ${otherItems.map((it) => `<div style="padding:9px 11px;border-radius:10px;background:var(--fill);margin-bottom:6px;font-size:12.5px;"><b>${esc(it.title)}</b><div style="font-size:11px;color:var(--quiet);margin-top:2px;">${esc(it.time || '종일')} · ${esc(it.staff || '전체')}</div></div>`).join('')}
+      ` : '';
+
       openSheet(`
-        <div class="sheet-head"><h3>📅 ${esc(ymd)} 휴무 현황</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
-        ${names.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${names.map((n) => `<span class="badge" style="background:rgba(229,200,120,0.18);color:#E5C878;font-size:13px;padding:6px 12px;">${esc(n)} 휴무</span>`).join('')}</div>` : `<div class="empty" style="margin-bottom:12px;">이 날은 등록된 휴무가 없어요.</div>`}
+        <div class="sheet-head"><h3>📅 ${esc(ymd)} 휴무 현황${offItems.length ? ` (${offItems.length}명)` : ''}</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+        <div style="margin-bottom:12px;">${offHtml}${otherHtml}</div>
         <button type="button" class="btn btn-key" id="calAddOffBtn" style="width:100%;">이 날짜에 내 휴무/스케줄 추가</button>
       `);
       $('#closeSheetBtn').addEventListener('click', closeSheet);
+      $$('[data-cal-edit]').forEach((el) => el.addEventListener('click', () => { closeSheet(); openSchedSheet(el.dataset.calEdit); }));
+      $$('[data-cal-del]').forEach((el) => el.addEventListener('click', async () => {
+        try {
+          await apiFetch(`api/dayoff/${encodeURIComponent(el.dataset.calDel)}`, { method: 'DELETE' });
+          closeSheet();
+          await loadData();
+          toast('휴무를 취소했어요');
+        } catch (e) { toast(e.message); }
+      }));
       $('#calAddOffBtn').addEventListener('click', () => {
         closeSheet();
         if (typeof openDayOffSheet === 'function') openDayOffSheet(ymd);
@@ -2252,6 +2455,7 @@
 
   function renderSchedule(mode) {
     renderAttendance(mode);
+    renderPromotions(mode);
     renderDayOffCalendar();
     const list = schedFilter === 'all' ? state.schedules : state.schedules.filter((x) => x.type === schedFilter);
     $('#schedCountLabel').textContent = `${list.length}건`;
