@@ -1420,7 +1420,7 @@ def api_gacha_board_create():
     d = request.get_json(silent=True) or {}
     title = str(d.get("title", "")).strip() or "문방구 추억의 뽑기판"
     month = str(d.get("month", "")).strip() or today_kst()[:7]
-    total_slots = max(5, min(100, _to_int(d.get("totalSlots", 30), 30)))
+    total_slots = max(5, min(200, _to_int(d.get("totalSlots", 30), 30)))
     raw_prizes = d.get("prizes", [])
     if not isinstance(raw_prizes, list):
         raw_prizes = []

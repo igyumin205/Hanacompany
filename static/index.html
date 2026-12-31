@@ -2515,7 +2515,7 @@
       return;
     }
 
-    const cols = b.totalSlots <= 20 ? 5 : (b.totalSlots <= 36 ? 5 : 6);
+    const cols = b.totalSlots <= 20 ? 5 : (b.totalSlots <= 36 ? 5 : (b.totalSlots <= 100 ? 6 : 7));
     const prizePills = (b.prizes || []).map((pr) => {
       const isDud = pr.rank === '꽝';
       return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:${isDud ? 'rgba(255,255,255,0.06)' : 'rgba(229,200,120,0.14)'};border:1px solid ${isDud ? 'rgba(255,255,255,0.1)' : 'rgba(229,200,120,0.38)'};color:${isDud ? '#9CA3AF' : '#F5E1A4'};">${esc(pr.rank)} ${esc(pr.label)} <b style="color:${pr.remaining>0?'#FFFFFF':'#6B7280'};">${pr.remaining}/${pr.total}</b></span>`;
@@ -2621,7 +2621,7 @@
       <div class="field"><label for="gbTitle">뽑기판 제목</label><input class="input" id="gbTitle" value="${esc(currentMonth.slice(5))}월 개통 추억의 뽑기판"></div>
       <div class="form-grid-2">
         <div class="field"><label for="gbMonth">적용 월</label><input class="input" id="gbMonth" type="month" value="${esc(currentMonth)}"></div>
-        <div class="field"><label for="gbTotal">총 칸 수 (10~100)</label><input class="input" id="gbTotal" type="number" min="10" max="100" value="30"></div>
+        <div class="field"><label for="gbTotal">총 칸 수 (10~200)</label><input class="input" id="gbTotal" type="number" min="10" max="200" value="30"></div>
       </div>
       <div class="field"><label>등수 · 상품 · 개수 (남은 칸은 자동 꽝 채움)</label>
         <div style="display:flex;flex-direction:column;gap:6px;" id="gbPrizeRows">
