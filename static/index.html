@@ -1344,6 +1344,10 @@
         <div class="field"><label for="dcFree">프리 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcFree" type="text" inputmode="text" value="${d.free}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcFree" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
       </div>
       <div class="grid-2">
+        <div class="field"><label for="dcExtraSub">추가지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcExtraSub" type="text" inputmode="text" value="${d.extraSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcExtraSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
+        <div class="field"><label for="dcDealerSub">유통망지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcDealerSub" type="text" inputmode="text" value="${d.dealerSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcDealerSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
+      </div>
+      <div class="grid-2">
         <div class="field"><label for="dcAddon">부가서비스 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcAddon" type="text" inputmode="text" value="${d.addon}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcAddon" style="min-width:44px;padding:0;background:var(--fill);color:#E5C878;font-weight:700;">±</button></div></div>
         <div class="field"><label for="dcAddonMemo">부가서비스 메모</label><input class="input" id="dcAddonMemo" type="text" value="${esc(d.addonMemo || '')}" placeholder="예: 우주패스·보험 등"></div>
       </div>
@@ -1356,10 +1360,6 @@
         <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}"></div>
       </div>
       <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
-      <div class="grid-2">
-        <div class="field"><label for="dcExtraSub">추가지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcExtraSub" type="text" inputmode="text" value="${d.extraSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcExtraSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
-        <div class="field"><label for="dcDealerSub">유통망지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcDealerSub" type="text" inputmode="text" value="${d.dealerSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcDealerSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
-      </div>
       <div class="field"><label for="dcBank">페이백 계좌 (익월대납 입력 시 페이백 정리로 자동 연결)</label><input class="input" id="dcBank" value="${esc(d.bankAccount || '')}" placeholder="예: 국민은행 123456-78-901234"></div>
       <div class="field"><label for="dcMemo">특이사항 메모</label><input class="input" id="dcMemo" value="${esc(d.memo)}" placeholder="결합·요금제 변경 약속 등"></div>
       <div class="calc-box" id="dcCalcPreview"></div>
