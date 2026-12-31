@@ -196,6 +196,14 @@ def init_db():
                 image_data TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
+            CREATE TABLE IF NOT EXISTS post_comments (
+                id TEXT PRIMARY KEY,
+                post_id TEXT NOT NULL,
+                author_user TEXT NOT NULL DEFAULT '',
+                author_name TEXT NOT NULL,
+                body TEXT NOT NULL,
+                created_at TEXT NOT NULL
+            );
             CREATE TABLE IF NOT EXISTS paybacks (
                 id TEXT PRIMARY KEY,
                 month TEXT NOT NULL,
@@ -697,6 +705,18 @@ def api_me():
             post_rows = conn.execute(
                 "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
             ).fetchall()
+            cmt_rows = conn.execute(
+                "SELECT * FROM post_comments ORDER BY created_at ASC, id ASC"
+            ).fetchall()
+            cmt_map = {}
+            for cr in cmt_rows:
+                cmt_map.setdefault(cr["post_id"], []).append({
+                    "id": cr["id"],
+                    "authorName": cr["author_name"],
+                    "isMine": cr["author_user"] == user_id,
+                    "body": cr["body"],
+                    "createdAt": cr["created_at"],
+                })
             posts_out = [
                 {
                     "id": r["id"],
@@ -709,6 +729,7 @@ def api_me():
                     "status": r["status"],
                     "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
                     "createdAt": r["created_at"],
+                    "comments": cmt_map.get(r["id"], []),
                 }
                 for r in post_rows
             ]
@@ -774,6 +795,18 @@ def api_me():
         post_rows = conn.execute(
             "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
         ).fetchall()
+        cmt_rows = conn.execute(
+            "SELECT * FROM post_comments ORDER BY created_at ASC, id ASC"
+        ).fetchall()
+        cmt_map = {}
+        for cr in cmt_rows:
+            cmt_map.setdefault(cr["post_id"], []).append({
+                "id": cr["id"],
+                "authorName": cr["author_name"],
+                "isMine": cr["author_user"] == user_id,
+                "body": cr["body"],
+                "createdAt": cr["created_at"],
+            })
         posts_out = [
             {
                 "id": r["id"],
@@ -786,6 +819,7 @@ def api_me():
                 "status": r["status"],
                 "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
                 "createdAt": r["created_at"],
+                "comments": cmt_map.get(r["id"], []),
             }
             for r in post_rows
         ]
@@ -1357,6 +1391,60 @@ def api_post_status(pid):
     conn = get_conn()
     try:
         conn.execute("UPDATE posts SET status=? WHERE id=?", (status, pid))
+        conn.commit()
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@app.post("/api/posts/<pid>/comments")
+def api_post_comment_create(pid):
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    d = request.get_json(silent=True) or {}
+    body = str(d.get("body", "")).strip()
+    if not body:
+        return jsonify(ok=False, error="댓글 내용을 입력해 주세요."), 400
+    conn = get_conn()
+    try:
+        post = conn.execute("SELECT id FROM posts WHERE id=?", (pid,)).fetchone()
+        if not post:
+            return jsonify(ok=False, error="글을 찾을 수 없습니다."), 404
+        if role == "owner":
+            author_name = "사장님"
+        else:
+            st = conn.execute("SELECT name FROM staff WHERE id=?", (user_id,)).fetchone()
+            author_name = st["name"] if st else "직원"
+        cid = "cm_" + secrets.token_hex(4)
+        now = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+        conn.execute(
+            "INSERT INTO post_comments (id, post_id, author_user, author_name, body, created_at) VALUES (?, ?, ?, ?, ?, ?)",
+            (cid, pid, user_id, author_name, body[:500], now),
+        )
+        conn.commit()
+        return jsonify(ok=True, id=cid)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/posts/comments/<cid>")
+def api_post_comment_delete(cid):
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id, author_user FROM post_comments WHERE id=?", (cid,)).fetchone()
+        if not row:
+            return jsonify(ok=False, error="댓글을 찾을 수 없습니다."), 404
+        if role != "owner" and row["author_user"] != user_id:
+            return jsonify(ok=False, error="본인 댓글만 삭제할 수 있습니다."), 403
+        conn.execute("DELETE FROM post_comments WHERE id=?", (cid,))
         conn.commit()
         return jsonify(ok=True)
     finally:

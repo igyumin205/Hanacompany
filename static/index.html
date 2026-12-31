@@ -1068,6 +1068,23 @@
         </div>
         ${p.imageData ? `<img src="${esc(p.imageData)}" alt="첨부 사진" data-view-img="${esc(p.id)}" style="margin-top:10px;width:100%;max-height:320px;object-fit:cover;border-radius:12px;cursor:pointer;display:block;">` : ''}
         ${p.body ? `<div style="margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;color:var(--text);">${esc(p.body)}</div>` : ''}
+        <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
+          ${(p.comments || []).length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
+            ${(p.comments || []).map((c) => `
+              <div style="background:var(--fill);border-radius:10px;padding:8px 10px;display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+                <div style="min-width:0;font-size:13px;line-height:1.4;">
+                  <strong style="color:#E5C878;font-size:12px;">${esc(c.authorName)}</strong>
+                  <span style="color:var(--quiet);font-size:11px;margin-left:4px;">${esc(c.createdAt)}</span>
+                  <div style="color:var(--text);margin-top:2px;white-space:pre-wrap;">${esc(c.body)}</div>
+                </div>
+                ${(mode === 'owner' || c.isMine) ? `<button type="button" class="btn btn-sm" data-del-cmt="${esc(c.id)}" style="min-height:28px;height:28px;padding:0 8px;font-size:11px;color:var(--red);background:transparent;">삭제</button>` : ''}
+              </div>`).join('')}
+          </div>` : ''}
+          <div style="display:flex;gap:6px;">
+            <input class="input" type="text" data-cmt-input="${esc(p.id)}" placeholder="댓글 입력..." style="min-height:38px;height:38px;font-size:13px;padding:0 12px;flex:1;">
+            <button type="button" class="btn btn-sm" data-cmt-send="${esc(p.id)}" style="min-height:38px;height:38px;padding:0 14px;background:#E5C878;color:#111214;font-weight:700;">등록</button>
+          </div>
+        </div>
       </div>`).join('') : `<div class="empty">${isSuggest ? '아직 등록된 건의사항이 없습니다.' : '아직 올라온 활동 글이 없습니다.<br>매장 사진이나 근황을 올려 보세요!'}</div>`;
 
     $$('[data-view-img]').forEach((img) => img.addEventListener('click', () => {
@@ -1095,6 +1112,22 @@
       try {
         await apiFetch(`api/posts/${encodeURIComponent(btn.dataset.delPost)}`, { method: 'DELETE' });
         await loadData(); toast('글을 삭제했어요.');
+      } catch (e) { toast(e.message); }
+    }));
+    $$('[data-cmt-send]').forEach((btn) => btn.addEventListener('click', async () => {
+      const pid = btn.dataset.cmtSend;
+      const inp = $(`[data-cmt-input="${pid}"]`);
+      const body = inp ? inp.value.trim() : '';
+      if (!body) { toast('댓글을 입력해 주세요.'); return; }
+      try {
+        await apiFetch(`api/posts/${encodeURIComponent(pid)}/comments`, { method: 'POST', body: JSON.stringify({ body }) });
+        await loadData(); toast('댓글을 등록했어요.');
+      } catch (e) { toast(e.message); }
+    }));
+    $$('[data-del-cmt]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await apiFetch(`api/posts/comments/${encodeURIComponent(btn.dataset.delCmt)}`, { method: 'DELETE' });
+        await loadData(); toast('댓글을 삭제했어요.');
       } catch (e) { toast(e.message); }
     }));
   }
