@@ -108,66 +108,52 @@
   .card {
     background: var(--card); border-radius: var(--radius-card); padding: 18px; margin-bottom: 12px;
     border: 1px solid rgba(15, 23, 42, 0.06);
-    box-shadow: 0 4px 16px rgba(15, 23, 42, 0.05);
+    box-shadow: 0 2px 10px rgba(0, 0, 0, 0.04);
   }
   @media (prefers-color-scheme: dark) {
     body {
-      background: radial-gradient(circle at 20% 0%, #172554 0%, #0F172A 42%, #0B1120 100%);
+      background: #0C0D10;
     }
     .card {
-      background: rgba(30, 41, 59, 0.88);
-      border: 1px solid rgba(148, 163, 184, 0.14);
-      box-shadow: 0 8px 24px rgba(0, 0, 0, 0.28);
+      background: #15171C;
+      border: 1px solid rgba(255, 255, 255, 0.07);
+      box-shadow: 0 6px 20px rgba(0, 0, 0, 0.35);
     }
   }
   .hero {
     position: relative;
-    background:
-      linear-gradient(135deg, rgba(15, 23, 42, 0.68) 0%, rgba(30, 58, 138, 0.72) 55%, rgba(2, 132, 199, 0.62) 100%),
-      url('/hero-banner.png') center / cover no-repeat;
-    color: #FFFFFF; border-radius: 24px; padding: 22px 20px; margin-bottom: 14px; overflow: hidden;
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    box-shadow: 0 14px 34px rgba(15, 23, 42, 0.28);
+    background: linear-gradient(155deg, #1E2026 0%, #14161B 60%, #0D0E12 100%);
+    color: #F8F6F0; border-radius: 22px; padding: 22px 20px; margin-bottom: 14px; overflow: hidden;
+    border: 1px solid rgba(218, 184, 108, 0.28);
+    box-shadow: 0 12px 28px rgba(0, 0, 0, 0.28);
   }
-  #panel-dailyclose .hero {
-    background:
-      linear-gradient(135deg, rgba(6, 78, 59, 0.80) 0%, rgba(4, 120, 87, 0.72) 55%, rgba(15, 118, 110, 0.68) 100%),
-      url('/hero-banner.png') center / cover no-repeat;
-  }
-  #panel-pnl #pnlMainView .hero {
-    background:
-      linear-gradient(135deg, rgba(15, 23, 42, 0.82) 0%, rgba(30, 41, 59, 0.76) 55%, rgba(113, 63, 18, 0.62) 100%),
-      url('/hero-banner.png') center / cover no-repeat;
-  }
+  #panel-dailyclose .hero,
+  #panel-pnl #pnlMainView .hero,
   #panel-pnl #paybackView .hero {
-    background:
-      linear-gradient(135deg, rgba(69, 26, 3, 0.82) 0%, rgba(146, 64, 14, 0.72) 55%, rgba(180, 83, 9, 0.62) 100%),
-      url('/hero-banner.png') center / cover no-repeat;
+    background: linear-gradient(155deg, #1E2026 0%, #14161B 60%, #0D0E12 100%);
   }
   .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
   .brand::before {
     content: "HC";
     display: inline-flex; align-items: center; justify-content: center;
-    width: 34px; height: 34px; border-radius: 11px;
-    background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 60%, #0EA5E9 100%);
-    color: #FDE68A; font-size: 13px; font-weight: 800; letter-spacing: 0.04em;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.35);
-    border: 1px solid rgba(253, 230, 138, 0.45);
+    width: 34px; height: 34px; border-radius: 10px;
+    background: linear-gradient(145deg, #23252C 0%, #121318 100%);
+    color: #E5C878; font-size: 13px; font-weight: 800; letter-spacing: 0.05em;
+    border: 1px solid rgba(229, 200, 120, 0.48);
   }
   .login-overlay {
-    background:
-      linear-gradient(160deg, rgba(15, 23, 42, 0.72) 0%, rgba(15, 23, 42, 0.84) 100%),
-      url('/hero-banner.png') center / cover no-repeat !important;
+    background: #0C0D10 !important;
   }
   .hero-btn.key {
-    background: linear-gradient(135deg, #FDE68A 0%, #F59E0B 100%);
-    color: #111827; font-weight: 700;
-    box-shadow: 0 6px 16px rgba(245, 158, 11, 0.32);
+    background: #E5C878;
+    color: #111214; font-weight: 700;
+    box-shadow: none;
   }
   .chip.active {
-    background: linear-gradient(135deg, #1E3A8A 0%, #2563EB 100%);
-    color: #FFFFFF;
-    box-shadow: 0 4px 12px rgba(37, 99, 235, 0.28);
+    background: #1B1D23;
+    color: #E5C878;
+    border: 1px solid rgba(229, 200, 120, 0.42);
+    box-shadow: none;
   }
   .month-nav {
     display: inline-flex; align-items: center; gap: 4px;
@@ -183,10 +169,9 @@
   .hero-total { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
   .hero-total small { font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.74); margin-left: 3px; }
   .hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-  .hero-stat { background: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 11px 10px; min-width: 0; text-align: center; }
-  .hero-stat .stat-ico { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,0.18); font-size: 15px; line-height: 1; margin: 0 auto 6px; }
-  .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.82); margin-bottom: 3px; font-weight: 600; }
-  .hero-stat strong { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero-stat { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-inner); padding: 10px 12px; min-width: 0; }
+  .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.68); margin-bottom: 3px; }
+  .hero-stat strong { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .hero-btn {
     appearance: none; border: 0; background: #FFFFFF; color: #111214;
@@ -439,17 +424,14 @@
         <p class="hero-total"><span id="heroNetTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">💼</div>
             <span>기본급</span>
             <strong id="heroBaseTotal">0원</strong>
           </div>
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">✨</div>
             <span>인센·수당</span>
             <strong id="heroIncentiveTotal">0원</strong>
           </div>
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">🧾</div>
             <span>공제</span>
             <strong id="heroDeductTotal">0원</strong>
           </div>
@@ -565,19 +547,16 @@
         <p class="hero-total"><span id="dcAfterTaxTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">📱</div>
             <span>건수</span>
             <strong id="dcCountStat">0건</strong>
           </div>
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">💰</div>
             <span>총정산</span>
             <strong id="dcGrossStat">0원</strong>
           </div>
-          <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(255,215,100,0.18);border:1px solid rgba(255,215,100,0.50);border-radius:14px;">
-            <div class="stat-ico" aria-hidden="true" style="background:rgba(255,215,100,0.28);">🏦</div>
-            <span style="color:#ffe28a;">따로 뺄 세금(15%) ▸</span>
-            <strong id="dcFinalStat" style="color:#fff4cc;">0원</strong>
+          <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(229,200,120,0.14);border:1px solid rgba(229,200,120,0.42);border-radius:12px;">
+            <span style="color:#E5C878;">따로 뺄 세금(15%) ▸</span>
+            <strong id="dcFinalStat" style="color:#F8F0D2;">0원</strong>
           </div>
         </div>
         <div class="hero-actions">
@@ -626,17 +605,14 @@
         <p class="hero-total"><span id="pnlNetTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">📈</div>
             <span>총매출</span>
             <strong id="pnlRevStat">0원</strong>
           </div>
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">💸</div>
             <span>총 지출</span>
             <strong id="pnlExpStat">0원</strong>
           </div>
           <div class="hero-stat">
-            <div class="stat-ico" aria-hidden="true">📊</div>
             <span>수익률</span>
             <strong id="pnlMarginStat">0%</strong>
           </div>
@@ -677,12 +653,10 @@
           <p class="hero-total"><span id="pbTotalAmt">0</span><small>원</small></p>
           <div class="hero-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
             <div class="hero-stat">
-              <div class="stat-ico" aria-hidden="true">🧾</div>
               <span>총 건수</span>
               <strong id="pbCountStat">0건</strong>
             </div>
             <div class="hero-stat">
-              <div class="stat-ico" aria-hidden="true">🏪</div>
               <span>선택 매장</span>
               <strong id="pbSelBranchStat">전체 4매장</strong>
             </div>
@@ -720,23 +694,23 @@
 <nav class="tabbar" id="tabbar" style="display:none;" aria-label="메뉴">
   <div class="tabbar-inner" id="tabbarInner">
     <button type="button" class="tab-btn active" data-tab="payroll">
-      <svg class="glyph" aria-hidden="true"><use href="#glyph-wallet"></use></svg>
+      <span aria-hidden="true" style="font-size:20px;line-height:1.1;margin-bottom:2px;">💰</span>
       <span id="navPayrollLabel">급여</span>
     </button>
     <button type="button" class="tab-btn" id="navDailyBtn" data-tab="daily">
-      <svg class="glyph" aria-hidden="true"><use href="#glyph-list"></use></svg>
+      <span aria-hidden="true" style="font-size:20px;line-height:1.1;margin-bottom:2px;">🧾</span>
       <span>일마감</span>
     </button>
     <button type="button" class="tab-btn" id="navPnlBtn" data-tab="pnl">
-      <svg class="glyph" aria-hidden="true"><use href="#glyph-chart-bar"></use></svg>
+      <span aria-hidden="true" style="font-size:20px;line-height:1.1;margin-bottom:2px;">📊</span>
       <span>손익</span>
     </button>
     <button type="button" class="tab-btn" data-tab="schedule">
-      <svg class="glyph" aria-hidden="true"><use href="#glyph-calendar"></use></svg>
+      <span aria-hidden="true" style="font-size:20px;line-height:1.1;margin-bottom:2px;">📅</span>
       <span>스케줄</span>
     </button>
     <button type="button" class="tab-btn" id="navStaffBtn" data-tab="staff">
-      <svg class="glyph" aria-hidden="true"><use href="#glyph-user"></use></svg>
+      <span aria-hidden="true" style="font-size:20px;line-height:1.1;margin-bottom:2px;">👥</span>
       <span>직원</span>
     </button>
   </div>
