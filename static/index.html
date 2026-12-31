@@ -1303,24 +1303,24 @@
         <div class="field"><label for="dcPlan">요금제</label><input class="input" id="dcPlan" value="${esc(d.plan)}" placeholder="예: 플러스 115"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="dcUsim">유심 (원)</label><input class="input" id="dcUsim" type="number" inputmode="numeric" value="${d.usim}"></div>
-        <div class="field"><label for="dcRb">R/B 리베이트 (원)</label><input class="input" id="dcRb" type="number" inputmode="numeric" value="${d.rb}"></div>
+        <div class="field"><label for="dcUsim">유심 (원)</label><input class="input" id="dcUsim" type="text" inputmode="text" value="${d.usim}"></div>
+        <div class="field"><label for="dcRb">R/B 리베이트 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcRb" type="text" inputmode="text" value="${d.rb}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcRb" style="min-width:44px;padding:0;background:var(--fill);color:#E5C878;font-weight:700;">±</button></div></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="dcExtra">추가 (원)</label><input class="input" id="dcExtra" type="number" inputmode="numeric" value="${d.extra}"></div>
-        <div class="field"><label for="dcFree">프리 (원, 차감은 -)</label><input class="input" id="dcFree" type="number" inputmode="numeric" value="${d.free}"></div>
+        <div class="field"><label for="dcExtra">추가 (원)</label><input class="input" id="dcExtra" type="text" inputmode="text" value="${d.extra}"></div>
+        <div class="field"><label for="dcFree">프리 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcFree" type="text" inputmode="text" value="${d.free}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcFree" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="dcAddon">부가서비스 (원, -가능)</label><input class="input" id="dcAddon" type="number" inputmode="numeric" value="${d.addon}"></div>
-        <div class="field"><label for="dcCash">현금 (원)</label><input class="input" id="dcCash" type="number" inputmode="numeric" value="${d.cash}"></div>
+        <div class="field"><label for="dcAddon">부가서비스 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcAddon" type="text" inputmode="text" value="${d.addon}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcAddon" style="min-width:44px;padding:0;background:var(--fill);color:#E5C878;font-weight:700;">±</button></div></div>
+        <div class="field"><label for="dcCash">현금 (원)</label><input class="input" id="dcCash" type="text" inputmode="text" value="${d.cash}"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="dcUsed">중고폰 (원)</label><input class="input" id="dcUsed" type="number" inputmode="numeric" value="${d.usedPhone}"></div>
-        <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="number" inputmode="numeric" value="${d.grade}"></div>
+        <div class="field"><label for="dcUsed">중고폰 (원)</label><input class="input" id="dcUsed" type="text" inputmode="text" value="${d.usedPhone}"></div>
+        <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="text" inputmode="text" value="${d.grade}"></div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="number" inputmode="numeric" value="${d.quickFee}"></div>
-        <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="number" inputmode="numeric" value="${d.nextPay}"></div>
+        <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}"></div>
+        <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
       </div>
       <div class="field"><label for="dcBank">페이백 계좌 (익월대납 입력 시 페이백 정리로 자동 연결)</label><input class="input" id="dcBank" value="${esc(d.bankAccount || '')}" placeholder="예: 국민은행 123456-78-901234"></div>
       <div class="field"><label for="dcMemo">특이사항 메모</label><input class="input" id="dcMemo" value="${esc(d.memo)}" placeholder="결합·요금제 변경 약속 등"></div>
@@ -1343,19 +1343,29 @@
       joinType: $('#dcJoin').value.trim(),
       model: $('#dcModel').value.trim(),
       plan: $('#dcPlan').value.trim(),
-      usim: Number($('#dcUsim').value) || 0,
-      rb: Number($('#dcRb').value) || 0,
-      extra: Number($('#dcExtra').value) || 0,
-      free: Number($('#dcFree').value) || 0,
-      addon: Number($('#dcAddon').value) || 0,
-      cash: Number($('#dcCash').value) || 0,
-      usedPhone: Number($('#dcUsed').value) || 0,
-      grade: Number($('#dcGrade').value) || 0,
-      quickFee: Number($('#dcQuick').value) || 0,
-      nextPay: Number($('#dcNext').value) || 0,
+      usim: Number(String($('#dcUsim').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      rb: Number(String($('#dcRb').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      extra: Number(String($('#dcExtra').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      free: Number(String($('#dcFree').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      addon: Number(String($('#dcAddon').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      cash: Number(String($('#dcCash').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      usedPhone: Number(String($('#dcUsed').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      grade: Number(String($('#dcGrade').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      quickFee: Number(String($('#dcQuick').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      nextPay: Number(String($('#dcNext').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       bankAccount: $('#dcBank').value.trim(),
       memo: $('#dcMemo').value.trim()
     });
+    $$('[data-flip-sign]').forEach((btn) => btn.addEventListener('click', () => {
+      const inp = $(btn.dataset.flipSign);
+      if (!inp) return;
+      const raw = String(inp.value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim();
+      const num = Number(raw) || 0;
+      if (num === 0) { inp.value = '-'; }
+      else { inp.value = String(-num); }
+      inp.focus();
+      updDc();
+    }));
     const updDc = () => {
       const v = readDc();
       const gross = v.usim + v.rb + v.extra + v.free + v.addon;
