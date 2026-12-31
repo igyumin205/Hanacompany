@@ -183,9 +183,10 @@
   .hero-total { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
   .hero-total small { font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.74); margin-left: 3px; }
   .hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-  .hero-stat { background: rgba(255,255,255,0.12); border-radius: var(--radius-inner); padding: 10px 12px; min-width: 0; }
-  .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.72); margin-bottom: 3px; }
-  .hero-stat strong { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero-stat { background: rgba(255,255,255,0.13); border: 1px solid rgba(255,255,255,0.16); border-radius: 14px; padding: 11px 10px; min-width: 0; text-align: center; }
+  .hero-stat .stat-ico { display: inline-flex; align-items: center; justify-content: center; width: 28px; height: 28px; border-radius: 9px; background: rgba(255,255,255,0.18); font-size: 15px; line-height: 1; margin: 0 auto 6px; }
+  .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.82); margin-bottom: 3px; font-weight: 600; }
+  .hero-stat strong { display: block; font-size: 14px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
   .hero-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
   .hero-btn {
     appearance: none; border: 0; background: #FFFFFF; color: #111214;
@@ -438,14 +439,17 @@
         <p class="hero-total"><span id="heroNetTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">💼</div>
             <span>기본급</span>
             <strong id="heroBaseTotal">0원</strong>
           </div>
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">✨</div>
             <span>인센·수당</span>
             <strong id="heroIncentiveTotal">0원</strong>
           </div>
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">🧾</div>
             <span>공제</span>
             <strong id="heroDeductTotal">0원</strong>
           </div>
@@ -561,14 +565,17 @@
         <p class="hero-total"><span id="dcAfterTaxTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">📱</div>
             <span>건수</span>
             <strong id="dcCountStat">0건</strong>
           </div>
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">💰</div>
             <span>총정산</span>
             <strong id="dcGrossStat">0원</strong>
           </div>
-          <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(255,215,100,0.18);border:1px solid rgba(255,215,100,0.45);border-radius:10px;">
+          <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(255,215,100,0.18);border:1px solid rgba(255,215,100,0.50);border-radius:14px;">
+            <div class="stat-ico" aria-hidden="true" style="background:rgba(255,215,100,0.28);">🏦</div>
             <span style="color:#ffe28a;">따로 뺄 세금(15%) ▸</span>
             <strong id="dcFinalStat" style="color:#fff4cc;">0원</strong>
           </div>
@@ -619,14 +626,17 @@
         <p class="hero-total"><span id="pnlNetTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">📈</div>
             <span>총매출</span>
             <strong id="pnlRevStat">0원</strong>
           </div>
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">💸</div>
             <span>총 지출</span>
             <strong id="pnlExpStat">0원</strong>
           </div>
           <div class="hero-stat">
+            <div class="stat-ico" aria-hidden="true">📊</div>
             <span>수익률</span>
             <strong id="pnlMarginStat">0%</strong>
           </div>
@@ -667,10 +677,12 @@
           <p class="hero-total"><span id="pbTotalAmt">0</span><small>원</small></p>
           <div class="hero-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
             <div class="hero-stat">
+              <div class="stat-ico" aria-hidden="true">🧾</div>
               <span>총 건수</span>
               <strong id="pbCountStat">0건</strong>
             </div>
             <div class="hero-stat">
+              <div class="stat-ico" aria-hidden="true">🏪</div>
               <span>선택 매장</span>
               <strong id="pbSelBranchStat">전체 4매장</strong>
             </div>
