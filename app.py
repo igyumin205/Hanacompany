@@ -685,7 +685,7 @@ def api_me():
                     "memo": (row["memo"] or "") if row else "",
                 }
             dc_rows = conn.execute(
-                "SELECT * FROM daily_closes WHERE month=? ORDER BY date DESC, id DESC LIMIT 200",
+                "SELECT * FROM daily_closes WHERE month=? ORDER BY date DESC, id DESC LIMIT 2000",
                 (month,),
             ).fetchall()
             daily_closes = [dc_to_dict(r) for r in dc_rows]
@@ -708,7 +708,7 @@ def api_me():
                 for r in post_rows
             ]
             payback_rows = conn.execute(
-                "SELECT * FROM paybacks WHERE month=? ORDER BY paid ASC, date DESC, id DESC LIMIT 300",
+                "SELECT * FROM paybacks WHERE month=? ORDER BY paid ASC, date DESC, id DESC LIMIT 1000",
                 (month,),
             ).fetchall()
             paybacks_out = [
