@@ -105,6 +105,8 @@ def init_db():
                 staff_id TEXT NOT NULL,
                 sales INTEGER NOT NULL DEFAULT 0,
                 deals INTEGER NOT NULL DEFAULT 0,
+                perf_pay INTEGER NOT NULL DEFAULT 0,
+                other_deduct INTEGER NOT NULL DEFAULT 0,
                 bonus INTEGER NOT NULL DEFAULT 0,
                 deduct_extra INTEGER NOT NULL DEFAULT 0,
                 paid INTEGER NOT NULL DEFAULT 0,
@@ -240,6 +242,12 @@ def init_db():
             conn.execute("ALTER TABLE daily_closes ADD COLUMN dealer_subsidy INTEGER NOT NULL DEFAULT 0")
         if dc_cols and "addon_memo" not in dc_cols:
             conn.execute("ALTER TABLE daily_closes ADD COLUMN addon_memo TEXT NOT NULL DEFAULT ''")
+        # Safe migration for payroll.perf_pay (성과보수액) & payroll.other_deduct (기타차감액)
+        pay_cols = [r[1] for r in conn.execute("PRAGMA table_info(payroll)").fetchall()]
+        if pay_cols and "perf_pay" not in pay_cols:
+            conn.execute("ALTER TABLE payroll ADD COLUMN perf_pay INTEGER NOT NULL DEFAULT 0")
+        if pay_cols and "other_deduct" not in pay_cols:
+            conn.execute("ALTER TABLE payroll ADD COLUMN other_deduct INTEGER NOT NULL DEFAULT 0")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -323,6 +331,8 @@ def calc_payroll(staff_row, pay_row):
     base = int(staff_row["base"] or 0)
     sales = int(pay_row["sales"] or 0) if pay_row else 0
     deals = int(pay_row["deals"] or 0) if pay_row else 0
+    perf_pay = int(pay_row["perf_pay"] or 0) if pay_row and "perf_pay" in pay_row.keys() else 0
+    other_deduct = int(pay_row["other_deduct"] or 0) if pay_row and "other_deduct" in pay_row.keys() else 0
     bonus = int(pay_row["bonus"] or 0) if pay_row else 0
     deduct_extra = int(pay_row["deduct_extra"] or 0) if pay_row else 0
     inc_type = staff_row["inc_type"] or "none"
@@ -338,14 +348,16 @@ def calc_payroll(staff_row, pay_row):
     elif inc_type == "combo":
         incentive = round(sales * inc_rate / 100.0 + deals * inc_per_deal)
 
-    gross = base + incentive + bonus
+    gross = base + incentive + perf_pay + bonus
     tax = round(gross * tax_rate / 100.0)
-    deduct = tax + deduct_extra
+    deduct = tax + other_deduct + deduct_extra
     net = max(0, gross - deduct)
     return {
         "base": base,
         "sales": sales,
         "deals": deals,
+        "perfPay": perf_pay,
+        "otherDeduct": other_deduct,
         "incentive": incentive,
         "bonus": bonus,
         "gross": gross,
@@ -981,16 +993,20 @@ def api_payroll_save():
     conn = get_conn()
     try:
         conn.execute(
-            """INSERT INTO payroll (month, staff_id, sales, deals, bonus, deduct_extra, paid, memo)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+            """INSERT INTO payroll (month, staff_id, sales, deals, perf_pay, other_deduct, bonus, deduct_extra, paid, memo)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(month, staff_id) DO UPDATE SET
-                 sales=excluded.sales, deals=excluded.deals, bonus=excluded.bonus,
-                 deduct_extra=excluded.deduct_extra, paid=excluded.paid, memo=excluded.memo""",
+                 sales=excluded.sales, deals=excluded.deals,
+                 perf_pay=excluded.perf_pay, other_deduct=excluded.other_deduct,
+                 bonus=excluded.bonus, deduct_extra=excluded.deduct_extra,
+                 paid=excluded.paid, memo=excluded.memo""",
             (
                 month,
                 sid,
                 int(d.get("sales", 0) or 0),
                 int(d.get("deals", 0) or 0),
+                int(d.get("perfPay", 0) or 0),
+                int(d.get("otherDeduct", 0) or 0),
                 int(d.get("bonus", 0) or 0),
                 int(d.get("deductExtra", 0) or 0),
                 1 if d.get("paid") else 0,

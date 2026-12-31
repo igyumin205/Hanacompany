@@ -1773,17 +1773,24 @@
   function openPaySheet(staffId) {
     const s = state.staff.find((x) => x.id === staffId);
     if (!s) return;
-    const p = state.payroll[staffId] || { sales: 0, deals: 0, bonus: 0, deductExtra: 0, paid: false, memo: '' };
+    const p = state.payroll[staffId] || { sales: 0, deals: 0, perfPay: 0, otherDeduct: 0, bonus: 0, deductExtra: 0, paid: false, memo: '' };
+    const parseSignedNum = (v) => {
+      const cleaned = String(v ?? '').replace(/[\u2212\u2013\u2014]/g, '-').replace(/,/g, '').trim();
+      const n = Number(cleaned);
+      return Number.isFinite(n) ? Math.round(n) : 0;
+    };
     const localCalc = (draft) => {
       let inc = 0;
       if (s.incType === 'rate') inc = Math.round(draft.sales * s.incRate / 100);
       else if (s.incType === 'per_deal') inc = Math.round(draft.deals * s.incPerDeal);
       else if (s.incType === 'combo') inc = Math.round(draft.sales * s.incRate / 100 + draft.deals * s.incPerDeal);
-      const gross = s.base + inc + draft.bonus;
+      const gross = s.base + inc + draft.perfPay + draft.bonus;
       const tax = Math.round(gross * (s.taxRate || 0) / 100);
-      const deduct = tax + draft.deductExtra;
-      return { base: s.base, inc, bonus: draft.bonus, tax, deductExtra: draft.deductExtra, deduct, net: Math.max(0, gross - deduct) };
+      const deduct = tax + draft.otherDeduct + draft.deductExtra;
+      return { base: s.base, inc, perfPay: draft.perfPay, otherDeduct: draft.otherDeduct, bonus: draft.bonus, tax, deductExtra: draft.deductExtra, deduct, net: Math.max(0, gross - deduct) };
     };
+    const signInput = (id, val) => `<div style="display:flex;gap:6px;align-items:center;"><input class="input" id="${id}" type="text" inputmode="text" value="${val || 0}" style="flex:1;min-width:0;"><button type="button" class="btn btn-sm" data-pay-flip="${id}" style="flex-shrink:0;min-width:40px;padding:0 8px;border:1px solid #e5c878;color:#e5c878;font-weight:700;">±</button></div>`;
+    const fmtSigned = (n, plusPrefix = true) => `${n < 0 ? '-' : (plusPrefix ? '+' : '')}${fmt(Math.abs(n))}원`;
 
     openSheet(`
       <div class="sheet-head">
@@ -1792,12 +1799,12 @@
       </div>
       <div class="muted-note" style="margin-bottom:12px;">${esc(s.role)} · 기본급 ${fmt(s.base)}원 · ${INC_TYPE_LABEL[s.incType] || '인센 없음'}${s.taxRate ? ` · 공제율 ${s.taxRate}%` : ''}</div>
       <div class="grid-2">
-        <div class="field"><label for="fSales">이번 달 매출 (원)</label><input class="input" id="fSales" type="number" inputmode="numeric" value="${p.sales || 0}"></div>
-        <div class="field"><label for="fDeals">성과 건수 (건)</label><input class="input" id="fDeals" type="number" inputmode="numeric" value="${p.deals || 0}"></div>
+        <div class="field"><label for="fPerfPay">성과보수액 (원)</label>${signInput('fPerfPay', p.perfPay)}</div>
+        <div class="field"><label for="fOtherDeduct">기타차감액 (원)</label>${signInput('fOtherDeduct', p.otherDeduct)}</div>
       </div>
       <div class="grid-2">
-        <div class="field"><label for="fBonus">추가 수당·상여 (원)</label><input class="input" id="fBonus" type="number" inputmode="numeric" value="${p.bonus || 0}"></div>
-        <div class="field"><label for="fDeductExtra">기타 공제 (원)</label><input class="input" id="fDeductExtra" type="number" inputmode="numeric" value="${p.deductExtra || 0}"></div>
+        <div class="field"><label for="fBonus">추가 수당·상여 (원)</label>${signInput('fBonus', p.bonus)}</div>
+        <div class="field"><label for="fDeductExtra">기타 공제액 (원)</label>${signInput('fDeductExtra', p.deductExtra)}</div>
       </div>
       <div class="field"><label for="fMemo">정산 메모</label><input class="input" id="fMemo" value="${esc(p.memo || '')}" placeholder="예: 야간 픽업 수당 포함"></div>
       <div class="calc-box" id="payCalcPreview"></div>
@@ -1811,26 +1818,38 @@
     `);
     const updatePreview = () => {
       const draft = {
-        sales: Number($('#fSales').value) || 0, deals: Number($('#fDeals').value) || 0,
-        bonus: Number($('#fBonus').value) || 0, deductExtra: Number($('#fDeductExtra').value) || 0
+        sales: p.sales || 0,
+        deals: p.deals || 0,
+        perfPay: parseSignedNum($('#fPerfPay').value),
+        otherDeduct: parseSignedNum($('#fOtherDeduct').value),
+        bonus: parseSignedNum($('#fBonus').value),
+        deductExtra: parseSignedNum($('#fDeductExtra').value),
       };
       const c = localCalc(draft);
       $('#payCalcPreview').innerHTML = `
         <div class="calc-line"><span>기본급</span><strong>${fmt(c.base)}원</strong></div>
-        <div class="calc-line"><span>자동 계산 인센티브</span><strong>+${fmt(c.inc)}원</strong></div>
-        <div class="calc-line"><span>추가 수당·상여</span><strong>+${fmt(c.bonus)}원</strong></div>
+        ${c.inc ? `<div class="calc-line"><span>자동 계산 인센티브</span><strong>${fmtSigned(c.inc, true)}</strong></div>` : ''}
+        <div class="calc-line"><span>성과보수액</span><strong>${fmtSigned(c.perfPay, true)}</strong></div>
+        <div class="calc-line"><span>추가 수당·상여</span><strong>${fmtSigned(c.bonus, true)}</strong></div>
         <div class="calc-line"><span>원천징수/세금 (${s.taxRate || 0}%)</span><strong>-${fmt(c.tax)}원</strong></div>
-        <div class="calc-line"><span>기타 공제</span><strong>-${fmt(c.deductExtra)}원</strong></div>
+        <div class="calc-line"><span>기타차감액</span><strong>${fmtSigned(-c.otherDeduct, true)}</strong></div>
+        <div class="calc-line"><span>기타 공제액</span><strong>${fmtSigned(-c.deductExtra, true)}</strong></div>
         <div class="calc-line total"><span>실수령 예정액</span><span>${fmt(c.net)}원</span></div>
       `;
       return { draft, c };
     };
     updatePreview();
-    ['#fSales', '#fDeals', '#fBonus', '#fDeductExtra'].forEach((id) => $(id).addEventListener('input', updatePreview));
+    ['#fPerfPay', '#fOtherDeduct', '#fBonus', '#fDeductExtra'].forEach((id) => $(id).addEventListener('input', updatePreview));
+    $$('[data-pay-flip]').forEach((btn) => btn.addEventListener('click', () => {
+      const inp = $('#' + btn.dataset.payFlip);
+      const cur = parseSignedNum(inp.value);
+      inp.value = String(cur === 0 ? 0 : -cur);
+      updatePreview();
+    }));
     $('#closeSheetBtn').addEventListener('click', closeSheet);
     $('#copySlipBtn').addEventListener('click', () => {
       const { c } = updatePreview();
-      const txt = `[하나컴퍼니 ${currentMonth} 급여 명세]\n이름: ${s.name} (${s.role})\n기본급: ${fmt(c.base)}원\n인센티브: ${fmt(c.inc)}원\n추가 수당: ${fmt(c.bonus)}원\n공제 합계: -${fmt(c.deduct)}원\n실수령액: ${fmt(c.net)}원${$('#fMemo').value ? `\n메모: ${$('#fMemo').value}` : ''}`;
+      const txt = `[하나컴퍼니 ${currentMonth} 급여 명세]\n이름: ${s.name} (${s.role})\n기본급: ${fmt(c.base)}원\n성과보수액: ${fmtSigned(c.perfPay, true)}\n추가 수당·상여: ${fmtSigned(c.bonus, true)}\n기타차감액: ${fmtSigned(-c.otherDeduct, true)}\n기타 공제액: ${fmtSigned(-c.deductExtra, true)}\n세금/원천징수: -${fmt(c.tax)}원\n실수령액: ${fmt(c.net)}원${$('#fMemo').value ? `\n메모: ${$('#fMemo').value}` : ''}`;
       openCopySheet(`${s.name} 급여 명세서`, txt);
     });
     $('#savePayBtn').addEventListener('click', async () => {
