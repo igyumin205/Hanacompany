@@ -1,0 +1,36 @@
+# Render Blueprint — 하나컴퍼니 관리 독립 웹앱(PWA)
+# Render 대시보드 → New → Blueprint → 이 저장소(igyumin205/hanacompany-ops) 선택 → Apply
+services:
+  - type: web
+    name: hanacompany-ops
+    runtime: python
+    plan: free
+    buildCommand: pip install -r requirements.txt
+    startCommand: gunicorn app:app --bind 0.0.0.0:$PORT
+    healthCheckPath: /api/load
+    autoDeploy: true
+    envVars:
+      # 세션 서명 키 — Render가 무작위로 자동 생성 (직접 입력 불필요)
+      - key: SECRET_KEY
+        generateValue: true
+      # 사장님 로그인 비밀번호 — 코드에는 절대 저장하지 않음.
+      # Render 대시보드(Environment)에서 직접 입력해야 사장님 로그인이 활성화됩니다.
+      - key: OWNER_PASSWORD
+        sync: false
+      # 데이터 저장 위치. 영구 디스크를 붙이면 /data/hanacompany.db 사용.
+      # 무료 티어처럼 /data 디렉터리를 만들 수 없으면 앱이 자동으로
+      # ./hanacompany.db 로 넘어갑니다(단, 무료 티어는 재배포 시 초기화됨).
+      - key: DB_PATH
+        value: /data/hanacompany.db
+      # HTTPS(Render) 환경에서 세션 쿠키에 Secure 플래그 적용
+      - key: COOKIE_SECURE
+        value: "1"
+      - key: PYTHON_VERSION
+        value: "3.12.6"
+    # ── 영구 디스크(유료 인스턴스 Starter 이상에서만 지원) ──────────────
+    # 데이터를 재배포 후에도 유지하려면 아래 주석을 해제하세요.
+    # (무료 티어는 파일 시스템이 임시(ephemeral)라 재배포/재시작 시 DB가 사라집니다.)
+    # disk:
+    #   name: hanacompany-data
+    #   mountPath: /data
+    #   sizeGB: 1

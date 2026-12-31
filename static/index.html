@@ -1,0 +1,2250 @@
+<!DOCTYPE html>
+<html lang="ko" data-wide>
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>하나컴퍼니 관리</title>
+<meta name="theme-color" content="#0f172a">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="apple-mobile-web-app-title" content="하나컴퍼니">
+<link rel="manifest" href="/manifest.json">
+<link rel="apple-touch-icon" href="/icon-192.png">
+<link rel="icon" type="image/png" href="/icon-192.png">
+<style>
+  :root {
+    --ground: #F6F7F9;
+    --card: #FFFFFF;
+    --fill: #F1F3F5;
+    --text: #111214;
+    --quiet: #666C75;
+    --faint: #989FA9;
+    --key: #111214;
+    --on-key: #FFFFFF;
+    --green: #16804B;
+    --green-bg: rgba(22, 128, 75, 0.10);
+    --amber: #A66500;
+    --amber-bg: rgba(166, 101, 0, 0.10);
+    --red: #C62828;
+    --red-bg: rgba(198, 40, 40, 0.10);
+    --blue: #1D5FD1;
+    --blue-bg: rgba(29, 95, 209, 0.10);
+    --radius-card: 20px;
+    --radius-inner: 12px;
+    --shadow-sheet: 0 8px 28px rgba(0, 0, 0, 0.16);
+  }
+  @media (prefers-color-scheme: dark) {
+    :root {
+      --ground: #101114;
+      --card: #1B1D22;
+      --fill: rgba(255, 255, 255, 0.08);
+      --text: #F4F5F7;
+      --quiet: #B0B6C0;
+      --faint: #777E89;
+      --key: #F4F5F7;
+      --on-key: #111214;
+      --green: #4ADE80;
+      --green-bg: rgba(74, 222, 128, 0.14);
+      --amber: #FBBF24;
+      --amber-bg: rgba(251, 191, 36, 0.14);
+      --red: #F87171;
+      --red-bg: rgba(248, 113, 113, 0.14);
+      --blue: #60A5FA;
+      --blue-bg: rgba(96, 165, 250, 0.14);
+      --shadow-sheet: 0 12px 36px rgba(0, 0, 0, 0.50);
+    }
+  }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; padding: 0; }
+  body {
+    background: var(--ground);
+    color: var(--text);
+    font-family: Pretendard, system-ui, -apple-system, sans-serif;
+    font-variant-numeric: tabular-nums;
+    word-break: keep-all;
+    overflow-wrap: break-word;
+    -webkit-tap-highlight-color: transparent;
+    padding-bottom: calc(88px + env(safe-area-inset-bottom));
+  }
+  .glyph {
+    width: 20px; height: 20px; flex-shrink: 0;
+    fill: none; stroke: currentColor; stroke-width: 1.8;
+    stroke-linecap: round; stroke-linejoin: round;
+  }
+  .app {
+    max-width: 960px; margin: 0 auto;
+    padding: calc(14px + env(safe-area-inset-top)) 16px 24px;
+  }
+  .topbar {
+    display: flex; align-items: center; justify-content: space-between;
+    gap: 10px; margin-bottom: 14px;
+  }
+  .brand { display: flex; align-items: center; gap: 8px; min-width: 0; flex-wrap: wrap; }
+  .brand h1 { margin: 0; font-size: 20px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; }
+  .sample-tag {
+    font-size: 11px; font-weight: 600; color: var(--amber); background: var(--amber-bg);
+    padding: 4px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .icon-btn {
+    appearance: none; border: 0; background: var(--card); color: var(--text);
+    min-width: 44px; height: 44px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; gap: 5px;
+    padding: 0 12px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer;
+    transition: transform 120ms ease-out;
+  }
+  .icon-btn:active, .btn:active, .chip:active, .row-tap:active, .tab-btn:active, .hero-btn:active { transform: scale(0.97); }
+  .btn {
+    appearance: none; border: 0; min-height: 46px; padding: 0 16px;
+    border-radius: var(--radius-inner); background: var(--fill); color: var(--text);
+    font: inherit; font-size: 14px; font-weight: 600;
+    display: inline-flex; align-items: center; justify-content: center; gap: 7px;
+    cursor: pointer; text-decoration: none; transition: transform 120ms ease-out;
+  }
+  .btn-key { background: var(--key); color: var(--on-key); }
+  .btn-danger { background: var(--red-bg); color: var(--red); }
+  .btn-sm { min-height: 44px; padding: 0 12px; font-size: 13px; }
+  .btn-row { display: flex; gap: 8px; flex-wrap: wrap; }
+  .card { background: var(--card); border-radius: var(--radius-card); padding: 18px; margin-bottom: 12px; }
+  .hero {
+    background: #14181F linear-gradient(135deg, #14181F 0%, #1F2A3A 55%, #0F172A 100%);
+    color: #FFFFFF; border-radius: var(--radius-card); padding: 20px; margin-bottom: 12px; overflow: hidden;
+  }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 12px; }
+  .month-nav {
+    display: inline-flex; align-items: center; gap: 4px;
+    background: rgba(255, 255, 255, 0.14); border-radius: 999px; padding: 2px;
+  }
+  .month-nav button {
+    appearance: none; border: 0; background: transparent; color: #FFFFFF;
+    width: 36px; height: 36px; border-radius: 999px;
+    display: inline-flex; align-items: center; justify-content: center; cursor: pointer;
+  }
+  .month-nav span { font-size: 14px; font-weight: 600; padding: 0 4px; min-width: 78px; text-align: center; }
+  .hero-label { font-size: 13px; color: rgba(255,255,255,0.74); margin: 0 0 4px; }
+  .hero-total { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
+  .hero-total small { font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.74); margin-left: 3px; }
+  .hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
+  .hero-stat { background: rgba(255,255,255,0.12); border-radius: var(--radius-inner); padding: 10px 12px; min-width: 0; }
+  .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.72); margin-bottom: 3px; }
+  .hero-stat strong { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .hero-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .hero-btn {
+    appearance: none; border: 0; background: #FFFFFF; color: #111214;
+    min-height: 44px; padding: 0 14px; border-radius: 12px;
+    font: inherit; font-size: 13px; font-weight: 600;
+    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none;
+  }
+  .hero-btn-ghost { background: rgba(255,255,255,0.16); color: #FFFFFF; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
+  .section-head h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .section-head span { font-size: 13px; color: var(--quiet); }
+  .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 12px; min-width: 0; scrollbar-width: none; }
+  .chips::-webkit-scrollbar { display: none; }
+  .chip {
+    appearance: none; border: 0; background: var(--card); color: var(--quiet);
+    min-height: 44px; padding: 0 14px; border-radius: 999px;
+    font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0;
+  }
+  .chip.active { background: var(--key); color: var(--on-key); }
+  .list { display: flex; flex-direction: column; gap: 6px; }
+  .row-tap {
+    display: flex; align-items: center; justify-content: space-between; gap: 12px;
+    background: var(--card); border-radius: 16px; padding: 14px 16px; min-height: 60px; cursor: pointer;
+  }
+  .row-inner { background: var(--fill); border-radius: 14px; padding: 12px 14px; }
+  .row-left { min-width: 0; flex: 1; }
+  .row-title { font-size: 15px; font-weight: 600; display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+  .row-sub { font-size: 13px; color: var(--quiet); margin-top: 3px; line-height: 1.4; }
+  .row-right { text-align: right; flex-shrink: 0; }
+  .row-amt { font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
+  .row-amt small { font-size: 12px; font-weight: 500; color: var(--quiet); margin-left: 2px; }
+  .badge {
+    display: inline-flex; align-items: center; gap: 4px; font-size: 11px; font-weight: 600;
+    padding: 3px 8px; border-radius: 999px; white-space: nowrap;
+  }
+  .badge-green { background: var(--green-bg); color: var(--green); }
+  .badge-amber { background: var(--amber-bg); color: var(--amber); }
+  .badge-red { background: var(--red-bg); color: var(--red); }
+  .badge-blue { background: var(--blue-bg); color: var(--blue); }
+  .badge-quiet { background: var(--fill); color: var(--quiet); }
+  .code-pill {
+    font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 13px; font-weight: 700; letter-spacing: 0.08em;
+    background: var(--fill); color: var(--text); padding: 4px 9px; border-radius: 8px;
+  }
+  .chk {
+    appearance: none; -webkit-appearance: none; width: 24px; height: 24px;
+    border-radius: 8px; border: 1.6px solid var(--quiet); background: transparent;
+    flex-shrink: 0; cursor: pointer; position: relative; margin: 0;
+  }
+  .chk:checked { background: var(--key); border-color: var(--key); }
+  .chk:checked::after {
+    content: ""; position: absolute; left: 7px; top: 3px; width: 6px; height: 11px;
+    border: solid var(--on-key); border-width: 0 2.2px 2.2px 0; transform: rotate(45deg);
+  }
+  .chk-wrap { min-width: 44px; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; margin: -10px -8px -10px -10px; cursor: pointer; }
+  .done-text { text-decoration: line-through; color: var(--quiet); }
+  .grid-2 { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+  .tabbar {
+    position: fixed; left: 0; right: 0; bottom: 0; background: var(--card);
+    padding: 8px 12px calc(8px + env(safe-area-inset-bottom));
+    display: flex; justify-content: center; box-shadow: 0 -4px 20px rgba(0,0,0,0.06); z-index: 20;
+  }
+  .tabbar-inner { width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 4px; }
+  .tabbar-inner.member-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  .tab-btn {
+    appearance: none; border: 0; background: transparent; color: var(--quiet);
+    min-height: 48px; border-radius: 12px;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    gap: 3px; font: inherit; font-size: 11px; font-weight: 600; cursor: pointer;
+  }
+  .tab-btn.active { color: var(--text); background: var(--fill); }
+  .sheet-backdrop {
+    position: fixed; inset: 0; background: rgba(0,0,0,0.45);
+    display: none; align-items: flex-end; justify-content: center; z-index: 50;
+  }
+  .sheet-backdrop.open { display: flex; }
+  .sheet {
+    width: 100%; max-width: 560px; max-height: 90vh; overflow-y: auto;
+    background: var(--card); border-radius: 24px 24px 0 0;
+    padding: 20px 18px calc(22px + env(safe-area-inset-bottom));
+    box-shadow: var(--shadow-sheet);
+  }
+  @media (min-width: 640px) {
+    .sheet-backdrop { align-items: center; padding: 20px; }
+    .sheet { border-radius: 24px; }
+  }
+  .sheet-head { display: flex; align-items: center; justify-content: space-between; margin-bottom: 16px; }
+  .sheet-head h3 { margin: 0; font-size: 18px; font-weight: 700; }
+  .field { margin-bottom: 12px; }
+  .field label { display: block; font-size: 12px; font-weight: 600; color: var(--quiet); margin-bottom: 6px; }
+  .input, .select, .textarea {
+    appearance: none; -webkit-appearance: none; width: 100%; min-height: 46px; border: 0;
+    border-radius: var(--radius-inner); background: var(--fill); color: var(--text);
+    padding: 10px 14px; font: inherit; font-size: 15px; outline: none;
+  }
+  .input:focus, .select:focus, .textarea:focus { box-shadow: 0 0 0 2px var(--key); }
+  .textarea { min-height: 96px; resize: vertical; line-height: 1.5; }
+  .calc-box { background: var(--fill); border-radius: 16px; padding: 14px 16px; margin: 14px 0; }
+  .calc-line { display: flex; justify-content: space-between; align-items: center; font-size: 14px; padding: 4px 0; color: var(--quiet); }
+  .calc-line strong { color: var(--text); font-weight: 600; }
+  .calc-line.total { margin-top: 6px; padding-top: 8px; font-size: 16px; font-weight: 700; color: var(--text); }
+  .empty { background: var(--card); border-radius: var(--radius-card); padding: 28px 18px; text-align: center; color: var(--quiet); font-size: 14px; line-height: 1.5; }
+  .toast {
+    position: fixed; left: 50%; bottom: calc(82px + env(safe-area-inset-bottom));
+    transform: translateX(-50%) translateY(16px);
+    background: var(--key); color: var(--on-key); padding: 10px 16px;
+    border-radius: 999px; font-size: 13px; font-weight: 600;
+    opacity: 0; pointer-events: none; transition: opacity 160ms ease-out, transform 160ms ease-out;
+    z-index: 80; white-space: nowrap;
+  }
+  .toast.show { opacity: 1; transform: translateX(-50%) translateY(0); }
+  .tab-panel { display: none; }
+  .tab-panel.active { display: block; }
+  .prompt-bar {
+    display: flex; align-items: center; justify-content: space-between; gap: 10px;
+    background: var(--card); border-radius: 16px; padding: 12px 14px; margin-top: 12px;
+    font-size: 13px; color: var(--quiet);
+  }
+  .prompt-bar a {
+    color: var(--text); font-weight: 600; text-decoration: none; white-space: nowrap;
+    padding: 8px 12px; border-radius: 10px; background: var(--fill); min-height: 44px;
+    display: inline-flex; align-items: center;
+  }
+  .action-item { display: flex; align-items: center; gap: 8px; min-height: 44px; padding: 2px 0; font-size: 14px; }
+  .muted-note { font-size: 12px; color: var(--quiet); margin: 4px 0 0; line-height: 1.45; }
+  .claim-wrap { max-width: 420px; margin: 40px auto 0; }
+  .claim-code-input {
+    text-align: center; font-family: "JetBrains Mono", ui-monospace, monospace;
+    font-size: 26px; font-weight: 700; letter-spacing: 0.25em; min-height: 58px;
+  }
+  .banner-note {
+    background: var(--blue-bg); color: var(--blue); border-radius: 14px;
+    padding: 11px 14px; font-size: 13px; font-weight: 600;
+    display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 12px;
+  }
+  .login-overlay {
+    position: fixed; inset: 0; z-index: 100;
+    display: flex; align-items: center; justify-content: center;
+    padding: 20px 16px calc(20px + env(safe-area-inset-bottom));
+    background: linear-gradient(160deg, #0f172a 0%, #1e293b 60%, #0f172a 100%);
+    overflow-y: auto;
+  }
+  .login-card {
+    width: 100%; max-width: 400px; background: var(--card); border-radius: 24px;
+    padding: 26px 22px 22px; box-shadow: 0 18px 50px rgba(0,0,0,0.35);
+  }
+  .login-icon { display: block; width: 64px; height: 64px; border-radius: 16px; margin: 0 auto 12px; }
+  .login-card h1 { margin: 0; text-align: center; font-size: 22px; font-weight: 700; letter-spacing: -0.02em; }
+  .login-sub { margin: 6px 0 18px; text-align: center; font-size: 12px; color: var(--quiet); }
+  .login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--fill); border-radius: 14px; padding: 4px; margin-bottom: 16px; }
+  .login-tab { appearance: none; border: 0; background: transparent; color: var(--quiet); min-height: 42px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
+  .login-tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.10); }
+  .login-err { margin: 12px 0 0; color: var(--red); font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .login-hint { margin-top: 14px; text-align: center; }
+</style>
+</head>
+<body>
+
+<!-- LOGIN OVERLAY -->
+<div id="loginOverlay" class="login-overlay" style="display:none;">
+  <div class="login-card">
+    <img class="login-icon" src="/icon-192.png" alt="하나컴퍼니" width="64" height="64">
+    <h1>하나컴퍼니 관리</h1>
+    <p class="login-sub">본점 · 와동2호점 · 도일점 · 선부점</p>
+    <div class="login-tabs" role="tablist">
+      <button type="button" class="login-tab active" data-login-tab="staff">직원 (6자리 코드)</button>
+      <button type="button" class="login-tab" data-login-tab="owner">사장님 (비밀번호)</button>
+    </div>
+    <form id="staffLoginForm" autocomplete="off">
+      <div class="field">
+        <label for="staffCodeInput">6자리 코드</label>
+        <input class="input claim-code-input" id="staffCodeInput" type="text" inputmode="numeric" pattern="[0-9]*" maxlength="6" placeholder="000000" autocomplete="one-time-code">
+      </div>
+      <button type="submit" class="btn btn-key" id="staffLoginBtn" style="width:100%;">직원으로 로그인</button>
+    </form>
+    <form id="ownerLoginForm" autocomplete="off" style="display:none;">
+      <div class="field">
+        <label for="ownerPasswordInput">사장님 비밀번호</label>
+        <input class="input" id="ownerPasswordInput" type="password" placeholder="비밀번호" autocomplete="current-password">
+      </div>
+      <button type="submit" class="btn btn-key" id="ownerLoginBtn" style="width:100%;">사장님으로 로그인</button>
+    </form>
+    <p id="loginErr" class="login-err" style="display:none;"></p>
+    <p class="muted-note login-hint">직원은 사장님이 알려 준 6자리 코드로 로그인합니다.</p>
+  </div>
+</div>
+
+<div class="app">
+  <header class="topbar">
+    <div class="brand">
+      <h1 id="headerTitle">하나컴퍼니 관리</h1>
+      <span id="sampleBadge" class="sample-tag" style="display:none;">예시 데이터</span>
+    </div>
+    <div style="display:flex;gap:6px;align-items:center;">
+      <button type="button" class="icon-btn" id="previewToggleBtn" style="display:none;">직원 화면</button>
+      <button type="button" class="icon-btn" id="topAddBtn" aria-label="추가" style="display:none;">
+        <svg class="glyph" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+        <span id="topAddLabel">추가</span>
+      </button>
+      <button type="button" class="icon-btn" id="logoutBtn" style="display:none;padding:0 10px;font-size:12px;" aria-label="로그아웃">로그아웃</button>
+    </div>
+  </header>
+
+  <div id="loadingBox" class="empty">불러오는 중입니다…</div>
+  <div id="offlineBox" class="empty" style="display:none;">
+    서버에 연결할 수 없습니다.<br>잠시 후 다시 시도해 주세요.
+  </div>
+
+  <!-- EMPLOYEE UNBOUND CLAIM SCREEN -->
+  <section id="claimScreen" style="display:none;">
+    <div class="claim-wrap">
+      <div class="card" style="padding:24px;">
+        <h2 style="margin:0 0 8px;font-size:20px;">본인 급여 확인 연결</h2>
+        <p class="muted-note" style="font-size:14px;margin-bottom:18px;">사장님께 받은 <b>6자리 본인 연결 코드</b>를 입력하면, 본인 계정에 안전하게 연결되어 내 급여명세서만 조회할 수 있습니다.</p>
+        <div class="field">
+          <label for="claimCodeInput">본인 연결 코드 (6자리)</label>
+          <input class="input claim-code-input" id="claimCodeInput" type="text" inputmode="numeric" maxlength="6" placeholder="000000">
+        </div>
+        <p id="claimErr" style="color:var(--red);font-size:13px;margin:0 0 12px;display:none;"></p>
+        <button type="button" class="btn btn-key" id="claimSubmitBtn" style="width:100%;">연결하고 내 급여 보기</button>
+      </div>
+    </div>
+  </section>
+
+  <!-- PREVIEW BANNER (Owner testing employee view) -->
+  <div id="previewBanner" class="banner-note" style="display:none;">
+    <span>미리보기: 직원이 보는 화면(본인 급여만 노출)</span>
+    <button type="button" class="btn btn-sm" id="exitPreviewBtn" style="min-height:36px;">관리자 복귀</button>
+  </div>
+
+  <!-- MAIN APP PANELS -->
+  <div id="mainApp" style="display:none;">
+    <!-- TAB 1: 급여 (Owner full / Member own-only) -->
+    <section id="panel-payroll" class="tab-panel active">
+      <div class="hero">
+        <div class="hero-top">
+          <div class="month-nav">
+            <button type="button" id="prevMonthBtn" aria-label="이전 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+            </button>
+            <span id="monthLabel">2026.12</span>
+            <button type="button" id="nextMonthBtn" aria-label="다음 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+            </button>
+          </div>
+          <span id="paidSummaryTag" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">0 / 0 지급</span>
+        </div>
+        <p class="hero-label" id="heroLabelText">이번 달 총 실수령 예정액</p>
+        <p class="hero-total"><span id="heroNetTotal">0</span><small>원</small></p>
+        <div class="hero-grid">
+          <div class="hero-stat">
+            <span>기본급</span>
+            <strong id="heroBaseTotal">0원</strong>
+          </div>
+          <div class="hero-stat">
+            <span>인센·수당</span>
+            <strong id="heroIncentiveTotal">0원</strong>
+          </div>
+          <div class="hero-stat">
+            <span>공제</span>
+            <strong id="heroDeductTotal">0원</strong>
+          </div>
+        </div>
+        <div class="hero-actions" id="ownerHeroActions">
+          <button type="button" class="hero-btn" id="copyPayrollBtn">
+            <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-share"></use></svg>
+            정산표 복사
+          </button>
+          <a class="hero-btn hero-btn-ghost" id="csvExportBtn" download="hanacompany-payroll.csv">
+            <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-download"></use></svg>
+            CSV
+          </a>
+        </div>
+      </div>
+
+      <!-- Owner view list -->
+      <div id="ownerPayrollWrap">
+        <div class="section-head">
+          <h2>직원별 급여 계산</h2>
+          <span>눌러서 매출·건수 입력</span>
+        </div>
+        <div id="payrollList" class="list"></div>
+        <div class="prompt-bar">
+          <span>직원 추가·수정은 오른쪽 위 <b>추가</b> 버튼에서 할 수 있어요.</span>
+        </div>
+      </div>
+
+      <!-- Employee own-only payslip -->
+      <div id="memberPayrollWrap" style="display:none;">
+        <div class="section-head">
+          <h2 id="memberSlipTitle">내 급여 명세서</h2>
+          <span id="memberSlipRole">본인 전용</span>
+        </div>
+        <div class="card" id="memberSlipCard"></div>
+        <p class="muted-note" style="padding:0 4px;">다른 직원의 급여 정보는 서버에서 완전히 차단되어 본인 내역만 표시됩니다.</p>
+      </div>
+    </section>
+
+    <!-- TAB 2: 직원 관리 (Owner only) -->
+    <section id="panel-staff" class="tab-panel">
+      <div class="section-head">
+        <h2>직원 · 본인 확인 코드</h2>
+        <span id="staffCountLabel">0명</span>
+      </div>
+      <div id="staffList" class="list"></div>
+      <div class="card" style="margin-top:10px;">
+        <p class="muted-note">직원은 앱 로그인 화면에서 <b>6자리 코드</b>로 로그인하면 본인 급여만 안전하게 조회할 수 있습니다. 코드를 잃어버렸다면 직원을 눌러 <b>코드 재발급</b>을 해 주세요.</p>
+        <div class="btn-row" style="margin-top:10px;">
+          <button type="button" class="btn btn-sm" id="importJsonBtn">JSON 가져오기</button>
+          <button type="button" class="btn btn-sm" id="clearSampleBtn">예시 데이터 비우기</button>
+          <button type="button" class="btn btn-sm" id="restoreSampleBtn">예시 다시 채우기</button>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: 스케줄 · 실시간 출퇴근 · 공유 휴무 · 회의록 -->
+    <section id="panel-schedule" class="tab-panel">
+      <div class="chips" id="schedModeChips" style="margin-bottom:10px;">
+        <button type="button" class="chip active" data-smode="sched">출퇴근 · 스케줄</button>
+        <button type="button" class="chip" data-smode="meetroom">회의방</button>
+        <button type="button" class="chip" data-smode="suggest">건의방</button>
+        <button type="button" class="chip" data-smode="meet">회의록</button>
+      </div>
+      <div id="schedSubView">
+        <div id="attendanceCardWrap"></div>
+        <div class="chips" id="schedFilters">
+          <button type="button" class="chip active" data-filter="all">전체</button>
+          <button type="button" class="chip" data-filter="off">휴무</button>
+          <button type="button" class="chip" data-filter="work">근무</button>
+          <button type="button" class="chip" data-filter="meeting">미팅</button>
+          <button type="button" class="chip" data-filter="booking">예약·일정</button>
+        </div>
+        <div class="section-head">
+          <h2>공유 스케줄 · 휴무</h2>
+          <span id="schedCountLabel">0건</span>
+        </div>
+        <div id="scheduleList" class="list"></div>
+      </div>
+      <div id="meetSubView" style="display:none;">
+        <div class="section-head">
+          <h2>회의록 · 액션 아이템</h2>
+          <span id="meetCountLabel">0건</span>
+        </div>
+        <div id="meetingList" class="list"></div>
+      </div>
+      <div id="boardSubView" style="display:none;">
+        <div class="section-head">
+          <h2 id="boardTitleLabel">회의방</h2>
+          <button type="button" class="btn btn-key btn-sm" id="addBoardPostBtn" style="min-height:38px;">글쓰기</button>
+        </div>
+        <p class="muted-note" id="boardDescLabel" style="margin:-4px 0 10px;">안건·의견을 실시간으로 공유합니다.</p>
+        <div id="boardPostList" class="list"></div>
+      </div>
+    </section>
+
+    <!-- TAB 4: 일마감 실시간 입력 & 집계 -->
+    <section id="panel-daily" class="tab-panel">
+      <div class="hero">
+        <div class="hero-top">
+          <div class="month-nav">
+            <button type="button" id="dcPrevMonthBtn" aria-label="이전 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+            </button>
+            <span id="dcMonthLabel">2026.12</span>
+            <button type="button" id="dcNextMonthBtn" aria-label="다음 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+            </button>
+          </div>
+          <span id="dcBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
+        </div>
+        <p class="hero-label">일마감 세금(85%) 반영 합계</p>
+        <p class="hero-total"><span id="dcAfterTaxTotal">0</span><small>원</small></p>
+        <div class="hero-grid">
+          <div class="hero-stat">
+            <span>건수</span>
+            <strong id="dcCountStat">0건</strong>
+          </div>
+          <div class="hero-stat">
+            <span>총정산</span>
+            <strong id="dcGrossStat">0원</strong>
+          </div>
+          <div class="hero-stat">
+            <span>최종합계</span>
+            <strong id="dcFinalStat">0원</strong>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="hero-btn key" id="addDailyBtn">
+            <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+            개통 건 입력
+          </button>
+        </div>
+      </div>
+
+      <div class="chips" id="dcBranchChips">
+        <button type="button" class="chip active" data-dc-branch="ALL">전체</button>
+        <button type="button" class="chip" data-dc-branch="본점">본점</button>
+        <button type="button" class="chip" data-dc-branch="와동2호점">와동2호점</button>
+        <button type="button" class="chip" data-dc-branch="도일점">도일점</button>
+        <button type="button" class="chip" data-dc-branch="선부점">선부점</button>
+      </div>
+      <div class="section-head">
+        <h2>실시간 일마감 내역</h2>
+        <span id="dcListSub">0건</span>
+      </div>
+      <div id="dailyCloseList" class="list"></div>
+    </section>
+
+    <!-- TAB 5: 매장별 손익·순수익 정산 & 페이백 정리 (Owner only) -->
+    <section id="panel-pnl" class="tab-panel">
+      <div class="chips" id="pnlModeChips" style="margin-bottom:10px;">
+        <button type="button" class="chip active" data-pmode="pnl">손익 정산</button>
+        <button type="button" class="chip" data-pmode="payback">페이백 정리</button>
+      </div>
+      <div id="pnlMainView">
+      <div class="hero">
+        <div class="hero-top">
+          <div class="month-nav">
+            <button type="button" id="pnlPrevMonthBtn" aria-label="이전 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+            </button>
+            <span id="pnlMonthLabel">2026.12</span>
+            <button type="button" id="pnlNextMonthBtn" aria-label="다음 달">
+              <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+            </button>
+          </div>
+          <span id="pnlBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
+        </div>
+        <p class="hero-label" id="pnlHeroLabel">이번 달 예상 순수익</p>
+        <p class="hero-total"><span id="pnlNetTotal">0</span><small>원</small></p>
+        <div class="hero-grid">
+          <div class="hero-stat">
+            <span>총매출</span>
+            <strong id="pnlRevStat">0원</strong>
+          </div>
+          <div class="hero-stat">
+            <span>총 지출</span>
+            <strong id="pnlExpStat">0원</strong>
+          </div>
+          <div class="hero-stat">
+            <span>수익률</span>
+            <strong id="pnlMarginStat">0%</strong>
+          </div>
+        </div>
+        <div class="hero-actions">
+          <button type="button" class="hero-btn" id="copyPnlBtn">
+            <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-share"></use></svg>
+            정산 요약 복사
+          </button>
+        </div>
+      </div>
+
+      <div class="chips" id="pnlBranchChips">
+        <button type="button" class="chip active" data-branch="ALL">전체 합계</button>
+        <button type="button" class="chip" data-branch="본점">본점</button>
+        <button type="button" class="chip" data-branch="와동2호점">와동2호점</button>
+        <button type="button" class="chip" data-branch="도일점">도일점</button>
+        <button type="button" class="chip" data-branch="선부점">선부점</button>
+      </div>
+
+      <div id="pnlBodyWrap"></div>
+      </div>
+      <div id="paybackView" style="display:none;">
+        <div class="hero">
+          <div class="hero-top">
+            <div class="month-nav">
+              <button type="button" id="pbPrevMonthBtn" aria-label="이전 달">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-left"></use></svg>
+              </button>
+              <span id="pbMonthLabel">2026.12</span>
+              <button type="button" id="pbNextMonthBtn" aria-label="다음 달">
+                <svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+              </button>
+            </div>
+            <span id="pbBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
+          </div>
+          <p class="hero-label">이번 달 페이백 총액 (미지급 + 지급완료)</p>
+          <p class="hero-total"><span id="pbTotalAmt">0</span><small>원</small></p>
+          <div class="hero-grid">
+            <div class="hero-stat">
+              <span>미지급</span>
+              <strong id="pbUnpaidStat">0원</strong>
+            </div>
+            <div class="hero-stat">
+              <span>지급완료</span>
+              <strong id="pbPaidStat">0원</strong>
+            </div>
+            <div class="hero-stat">
+              <span>건수</span>
+              <strong id="pbCountStat">0건</strong>
+            </div>
+          </div>
+          <div class="hero-actions">
+            <button type="button" class="hero-btn key" id="addPaybackBtn">
+              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-plus"></use></svg>
+              페이백 추가
+            </button>
+            <button type="button" class="hero-btn" id="copyPaybackBtn">
+              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-share"></use></svg>
+              이체 목록 복사
+            </button>
+          </div>
+        </div>
+        <div class="chips" id="pbBranchChips">
+          <button type="button" class="chip active" data-pb-branch="ALL">전체 합계</button>
+          <button type="button" class="chip" data-pb-branch="본점">본점</button>
+          <button type="button" class="chip" data-pb-branch="와동2호점">와동2호점</button>
+          <button type="button" class="chip" data-pb-branch="도일점">도일점</button>
+          <button type="button" class="chip" data-pb-branch="선부점">선부점</button>
+        </div>
+        <div id="pbSummaryWrap"></div>
+        <div class="section-head">
+          <h2>고객 계좌 · 페이백 내역</h2>
+          <span id="pbListSub">0건</span>
+        </div>
+        <div id="paybackList" class="list"></div>
+      </div>
+    </section>
+  </div>
+</div>
+
+<!-- Bottom Navigation -->
+<nav class="tabbar" id="tabbar" style="display:none;" aria-label="메뉴">
+  <div class="tabbar-inner" id="tabbarInner">
+    <button type="button" class="tab-btn active" data-tab="payroll">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-wallet"></use></svg>
+      <span id="navPayrollLabel">급여</span>
+    </button>
+    <button type="button" class="tab-btn" id="navDailyBtn" data-tab="daily">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-list"></use></svg>
+      <span>일마감</span>
+    </button>
+    <button type="button" class="tab-btn" id="navPnlBtn" data-tab="pnl">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-chart-bar"></use></svg>
+      <span>손익</span>
+    </button>
+    <button type="button" class="tab-btn" data-tab="schedule">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-calendar"></use></svg>
+      <span>스케줄</span>
+    </button>
+    <button type="button" class="tab-btn" id="navStaffBtn" data-tab="staff">
+      <svg class="glyph" aria-hidden="true"><use href="#glyph-user"></use></svg>
+      <span>직원</span>
+    </button>
+  </div>
+</nav>
+
+<div class="sheet-backdrop" id="sheetBackdrop">
+  <div class="sheet" id="sheetContent"></div>
+</div>
+<div class="toast" id="toast"></div>
+
+<script>
+(function() {
+  const INC_TYPE_LABEL = {
+    rate: '매출 비율(%)', per_deal: '건당 고정액', combo: '매출 % + 건당', none: '인센 없음'
+  };
+  const SCHED_TYPE = {
+    work: { label: '근무', cls: 'badge-blue' },
+    meeting: { label: '미팅', cls: 'badge-amber' },
+    booking: { label: '예약·일정', cls: 'badge-green' },
+    off: { label: '휴무', cls: 'badge-red' }
+  };
+
+  const $ = (s) => document.querySelector(s);
+  const $$ = (s) => Array.from(document.querySelectorAll(s));
+  const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
+  const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toast._tm);
+    toast._tm = setTimeout(() => t.classList.remove('show'), 2200);
+  }
+
+  function openCopySheet(title, text) {
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${esc(title)}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <p class="muted-note" style="margin-bottom:10px;">아래 칸을 길게 눌러 <b>전체 선택 → 복사</b>하세요.</p>
+      <textarea class="textarea" id="copyBox" readonly style="min-height:190px;font-size:14px;">${esc(text)}</textarea>
+      <div class="btn-row" style="margin-top:12px;">
+        <button type="button" class="btn btn-key" id="selectCopyBtn" style="flex:1;">전체 선택</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#selectCopyBtn').addEventListener('click', () => {
+      const box = $('#copyBox');
+      box.focus();
+      box.select();
+      toast('전체 선택했어요. 길게 눌러 복사하세요');
+    });
+  }
+
+  let state = {
+    role: null,
+    bound: false,
+    today: '',
+    isSample: false,
+    staff: [],
+    payroll: {},
+    payrollNetTotal: 0,
+    payrollGrossTotal: 0,
+    branches: ['본점', '와동2호점', '도일점', '선부점'],
+    pnlBranches: {},
+    dailyCloses: [],
+    posts: [],
+    paybacks: [],
+    me: null,
+    myPayroll: null,
+    schedules: [],
+    meetings: [],
+    todayAttendance: {},
+    recentAttendance: [],
+    myTodayAttendance: { clockIn: '', clockOut: '' },
+    myRecentAttendance: [],
+    teamTodayAttendance: []
+  };
+  let currentMonth = sessionStorage.getItem('hc_month') || new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
+  let currentTab = sessionStorage.getItem('hc_tab') || 'payroll';
+  let schedFilter = 'all';
+  let schedSubMode = 'sched';
+  let pnlBranch = 'ALL';
+  let pnlSubMode = 'pnl';
+  let pbBranch = 'ALL';
+  let dcBranch = 'ALL';
+  let previewStaffId = null; // owner previewing a specific employee's view
+
+  function shiftMonth(ym, delta) {
+    const [y, m] = ym.split('-').map(Number);
+    const d = new Date(y, m - 1 + delta, 1);
+    return d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0');
+  }
+
+  function showLoginOverlay() {
+    $('#loginOverlay').style.display = 'flex';
+    $('#loadingBox').style.display = 'none';
+    $('#offlineBox').style.display = 'none';
+    $('#mainApp').style.display = 'none';
+    $('#claimScreen').style.display = 'none';
+    $('#tabbar').style.display = 'none';
+    $('#previewBanner').style.display = 'none';
+    $('#logoutBtn').style.display = 'none';
+    $('#topAddBtn').style.display = 'none';
+    $('#previewToggleBtn').style.display = 'none';
+  }
+  function hideLoginOverlay() {
+    $('#loginOverlay').style.display = 'none';
+  }
+  function callerIsLoggedIn() {
+    return state.role === 'owner' || state.role === 'member' || previewStaffId !== null;
+  }
+  function setLoginTab(tab) {
+    $$('.login-tab').forEach((b) => b.classList.toggle('active', b.dataset.loginTab === tab));
+    $('#staffLoginForm').style.display = tab === 'staff' ? 'block' : 'none';
+    $('#ownerLoginForm').style.display = tab === 'owner' ? 'block' : 'none';
+    $('#loginErr').style.display = 'none';
+  }
+  function showLoginErr(msg) {
+    const el = $('#loginErr');
+    el.textContent = msg;
+    el.style.display = 'block';
+  }
+  async function postJson(path, body) {
+    const res = await fetch(path, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(body || {})
+    });
+    const data = await res.json().catch(() => ({}));
+    if (!res.ok) throw new Error(data.error || '요청을 처리하지 못했습니다.');
+    return data;
+  }
+  async function submitLogin(kind) {
+    $('#loginErr').style.display = 'none';
+    try {
+      if (kind === 'staff') {
+        const code = $('#staffCodeInput').value.trim();
+        if (!/^\d{6}$/.test(code)) { showLoginErr('6자리 숫자 코드를 입력해 주세요.'); return; }
+        await postJson('/api/login/staff', { code });
+        $('#staffCodeInput').value = '';
+      } else {
+        const password = $('#ownerPasswordInput').value;
+        if (!password) { showLoginErr('비밀번호를 입력해 주세요.'); return; }
+        await postJson('/api/login/owner', { password });
+        $('#ownerPasswordInput').value = '';
+      }
+      hideLoginOverlay();
+      $('#loadingBox').style.display = 'block';
+      await loadData();
+      toast(kind === 'owner' ? '사장님으로 로그인했어요' : '로그인했어요');
+    } catch (e) {
+      showLoginErr(e.message);
+    }
+  }
+  async function logout() {
+    try { await postJson('/api/logout', {}); } catch (e) { /* ignore */ }
+    previewStaffId = null;
+    state = {
+      ...state, role: null, bound: false, staff: [], payroll: {}, pnlBranches: {},
+      dailyCloses: [], posts: [], paybacks: [], schedules: [], meetings: [], me: null, myPayroll: null,
+      todayAttendance: {}, recentAttendance: [], myTodayAttendance: { clockIn: '', clockOut: '' },
+      myRecentAttendance: [], teamTodayAttendance: []
+    };
+    showLoginOverlay();
+    setLoginTab('staff');
+    try { sessionStorage.removeItem('hc_tab'); } catch (e) {}
+    toast('로그아웃했어요');
+  }
+
+  async function apiFetch(path, opts = {}) {
+    const url = path.startsWith('/') ? path : '/' + path;
+    const res = await fetch(url, {
+      headers: { 'Content-Type': 'application/json' },
+      ...opts
+    });
+    const data = await res.json().catch(() => ({}));
+    if (res.status === 401) {
+      const err = new Error(data.error || '로그인이 필요합니다.');
+      err.authRequired = true;
+      showLoginOverlay();
+      setLoginTab('staff');
+      throw err;
+    }
+    if (!res.ok) throw new Error(data.error || '요청을 처리하지 못했습니다.');
+    return data;
+  }
+
+  async function loadData() {
+    try {
+      const data = await apiFetch(`api/me?month=${encodeURIComponent(currentMonth)}`);
+      state = { ...state, ...data };
+      $('#loadingBox').style.display = 'none';
+      $('#offlineBox').style.display = 'none';
+      renderAll();
+    } catch (e) {
+      $('#loadingBox').style.display = 'none';
+      if (e && e.authRequired) return;
+      $('#mainApp').style.display = 'none';
+      $('#tabbar').style.display = 'none';
+      $('#offlineBox').style.display = 'block';
+    }
+  }
+
+  function openSheet(html) {
+    $('#sheetContent').innerHTML = html;
+    $('#sheetBackdrop').classList.add('open');
+  }
+  function closeSheet() { $('#sheetBackdrop').classList.remove('open'); }
+  $('#sheetBackdrop').addEventListener('click', (e) => { if (e.target === $('#sheetBackdrop')) closeSheet(); });
+
+  function effectiveMode() {
+    if (state.role !== 'owner') return 'member';
+    if (previewStaffId) return 'preview';
+    return 'owner';
+  }
+
+  function renderAll() {
+    const mode = effectiveMode();
+    $('#sampleBadge').style.display = state.isSample ? 'inline-flex' : 'none';
+    $('#logoutBtn').style.display = 'inline-flex';
+
+    if (mode === 'member' && !state.bound) {
+      $('#claimScreen').style.display = 'block';
+      $('#mainApp').style.display = 'none';
+      $('#tabbar').style.display = 'none';
+      $('#topAddBtn').style.display = 'none';
+      $('#previewToggleBtn').style.display = 'none';
+      $('#previewBanner').style.display = 'none';
+      return;
+    }
+
+    $('#claimScreen').style.display = 'none';
+    $('#mainApp').style.display = 'block';
+    $('#tabbar').style.display = 'flex';
+    $('#previewBanner').style.display = mode === 'preview' ? 'flex' : 'none';
+    $('#previewToggleBtn').style.display = (state.role === 'owner' && state.staff.length > 0 && mode === 'owner') ? 'inline-flex' : 'none';
+    $('#topAddBtn').style.display = mode === 'owner' ? 'inline-flex' : 'none';
+    $('#navStaffBtn').style.display = mode === 'owner' ? 'flex' : 'none';
+    $('#navPnlBtn').style.display = mode === 'owner' ? 'flex' : 'none';
+    $('#tabbarInner').classList.toggle('member-tabs', mode !== 'owner');
+    $('#tabbarInner').style.gridTemplateColumns = mode === 'owner' ? 'repeat(5, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))';
+    $('#navDailyBtn').style.display = 'flex';
+    $('#navPayrollLabel').textContent = mode === 'owner' ? '급여' : '내 급여';
+    $('#headerTitle').textContent = mode === 'owner' ? '하나컴퍼니 관리' : '하나컴퍼니';
+
+    if (mode !== 'owner' && (currentTab === 'staff' || currentTab === 'pnl')) currentTab = 'payroll';
+    switchTab(currentTab, false);
+    renderPayroll(mode);
+    renderDailyCloses(mode);
+    if (mode === 'owner') {
+      renderStaff();
+      renderPnl();
+      renderPaybacks();
+    }
+    renderSchedule(mode);
+    renderMeetings(mode);
+    renderBoard(mode);
+  }
+
+  function switchTab(tab, persist = true) {
+    currentTab = tab;
+    if (persist) sessionStorage.setItem('hc_tab', tab);
+    $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
+    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + tab));
+    const labels = { payroll: '직원 추가', staff: '직원 추가', schedule: (schedSubMode === 'meet' ? '회의 추가' : (schedSubMode === 'meetroom' ? '안건 작성' : (schedSubMode === 'suggest' ? '건의 작성' : '일정 추가'))), daily: '개통 입력', pnl: '직원 추가' };
+    $('#topAddLabel').textContent = labels[tab] || '추가';
+    $('#topAddBtn').style.display = (tab === 'daily' || (tab === 'schedule' && (schedSubMode === 'meetroom' || schedSubMode === 'suggest')) || (effectiveMode() === 'owner' && tab !== 'pnl')) ? 'inline-flex' : 'none';
+  }
+
+  function renderBoard(mode) {
+    const ch = schedSubMode === 'suggest' ? 'suggestion' : 'meeting';
+    const isSuggest = ch === 'suggestion';
+    const list = (state.posts || []).filter((p) => p.channel === ch);
+    $('#boardTitleLabel').textContent = isSuggest ? `건의방 (${list.length})` : `회의방 (${list.length})`;
+    $('#boardDescLabel').textContent = isSuggest
+      ? '익명으로도 편하게 건의할 수 있고, 사장님이 검토 완료 표시할 수 있어요.'
+      : '회의 안건·공지·의견을 팀 전체가 실시간으로 올리는 방이에요.';
+
+    $('#boardPostList').innerHTML = list.length ? list.map((p) => `
+      <div class="card" style="padding:14px 16px;">
+        <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+          <div style="min-width:0;">
+            <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
+              <strong style="font-size:15px;">${esc(p.title)}</strong>
+              ${isSuggest ? `<span class="badge ${p.status==='done'?'badge-green':'badge-amber'}">${p.status==='done'?'반영/검토완료':'검토중'}</span>` : ''}
+            </div>
+            <div class="row-sub" style="margin-top:2px;">${esc(p.authorName)} · ${esc(p.createdAt)}</div>
+          </div>
+          <div style="display:flex;gap:4px;flex-shrink:0;">
+            ${(mode === 'owner' && isSuggest) ? `<button type="button" class="btn btn-sm" style="min-height:34px;padding:0 9px;font-size:12px;" data-toggle-post="${esc(p.id)}:${p.status==='done'?'open':'done'}">${p.status==='done'?'되돌리기':'완료'}</button>` : ''}
+            ${(mode === 'owner' || p.isMine) ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:34px;padding:0 9px;font-size:12px;" data-del-post="${esc(p.id)}">삭제</button>` : ''}
+          </div>
+        </div>
+        ${p.body ? `<div style="margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;color:var(--text);">${esc(p.body)}</div>` : ''}
+      </div>`).join('') : `<div class="empty">${isSuggest ? '아직 등록된 건의사항이 없습니다.' : '아직 올라온 회의 안건이 없습니다.'}</div>`;
+
+    $$('[data-toggle-post]').forEach((btn) => btn.addEventListener('click', async () => {
+      const [pid, st] = btn.dataset.togglePost.split(':');
+      try {
+        await apiFetch(`api/posts/${encodeURIComponent(pid)}/status`, { method: 'POST', body: JSON.stringify({ status: st }) });
+        await loadData(); toast('상태를 변경했어요.');
+      } catch (e) { toast(e.message); }
+    }));
+    $$('[data-del-post]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        await apiFetch(`api/posts/${encodeURIComponent(btn.dataset.delPost)}`, { method: 'DELETE' });
+        await loadData(); toast('글을 삭제했어요.');
+      } catch (e) { toast(e.message); }
+    }));
+  }
+
+  function openBoardPostSheet() {
+    const isSuggest = schedSubMode === 'suggest';
+    const ch = isSuggest ? 'suggestion' : 'meeting';
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${isSuggest ? '건의방 글쓰기' : '회의방 안건 올리기'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="field"><label for="bpTitle">제목</label><input class="input" id="bpTitle" placeholder="${isSuggest ? '예: 매장 비품 보충 요청' : '예: 1월 매장별 목표 논의'}"></div>
+      <div class="field"><label for="bpBody">내용</label><textarea class="textarea" id="bpBody" rows="4" placeholder="자유롭게 적어 주세요."></textarea></div>
+      ${isSuggest ? `<label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="bpAnon"><span>익명으로 올리기 (작성자 이름은 다른 사람에게 숨겨져요)</span></label>` : ''}
+      <button type="button" class="btn btn-key" id="saveBoardPostBtn" style="width:100%;">실시간 등록</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#saveBoardPostBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('api/posts', {
+          method: 'POST',
+          body: JSON.stringify({
+            channel: ch,
+            title: $('#bpTitle').value.trim(),
+            body: $('#bpBody').value.trim(),
+            isAnon: isSuggest ? !!$('#bpAnon')?.checked : false
+          })
+        });
+        closeSheet(); await loadData(); toast('등록 완료!');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function renderDailyCloses(mode) {
+    const all = state.dailyCloses || [];
+    const list = dcBranch === 'ALL' ? all : all.filter((x) => x.branch === dcBranch);
+    $('#dcMonthLabel').textContent = currentMonth.replace('-', '.');
+    $('#dcBranchBadge').textContent = dcBranch === 'ALL' ? '전체 4매장' : dcBranch;
+    $$('#dcBranchChips .chip').forEach((ch) => ch.classList.toggle('active', ch.dataset.dcBranch === dcBranch));
+
+    const grossSum = list.reduce((s, x) => s + (Number(x.gross) || 0), 0);
+    const afterTaxSum = list.reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+    const finalSum = list.reduce((s, x) => s + (Number(x.finalSum) || 0), 0);
+    $('#dcAfterTaxTotal').textContent = fmt(afterTaxSum);
+    $('#dcCountStat').textContent = `${list.length}건`;
+    $('#dcGrossStat').textContent = fmt(grossSum) + '원';
+    $('#dcFinalStat').textContent = fmt(finalSum) + '원';
+    $('#dcListSub').textContent = `${list.length}건`;
+
+    $('#dailyCloseList').innerHTML = list.length ? list.map((x) => `
+      <div class="row-tap" data-edit-dc="${esc(x.id)}">
+        <div class="row-left">
+          <div class="row-title">
+            <span>${esc(x.customer || x.model || '개통 건')}</span>
+            <span class="badge badge-blue">${esc(x.branch)}</span>
+            <span class="badge badge-quiet">${esc(x.carrier)} · ${esc(x.contractType)}</span>
+          </div>
+          <div class="row-sub">${esc(x.date)} · ${esc(x.seller || '-')} · ${esc(x.model || '-')}${x.vendor ? ' · ' + esc(x.vendor) : ''}</div>
+        </div>
+        <div class="row-right">
+          <div class="row-amt" style="color:${x.afterTax >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(x.afterTax)}<small>원</small></div>
+          <div class="row-sub">총정산 ${fmt(x.gross)}</div>
+        </div>
+      </div>`).join('') : `<div class="empty">아직 입력된 일마감 건이 없습니다.<br>위 <strong>개통 건 입력</strong> 버튼을 눌러 바로 등록하세요.</div>`;
+
+    $$('[data-edit-dc]').forEach((el) => el.addEventListener('click', () => {
+      if (mode === 'preview') { toast('미리보기 모드에서는 수정할 수 없어요'); return; }
+      openDailyCloseSheet(el.dataset.editDc);
+    }));
+  }
+
+  function openDailyCloseSheet(dcId = null) {
+    const existing = dcId ? (state.dailyCloses || []).find((x) => x.id === dcId) : null;
+    const today = state.today || new Date().toISOString().slice(0, 10);
+    const defaultSeller = effectiveMode() === 'member' ? (state.me?.name || '') : (existing?.seller || '');
+    const brList = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const brVal = existing?.branch || (dcBranch !== 'ALL' ? dcBranch : '본점');
+    const brOpts = brList.map((b) => `<option value="${esc(b)}" ${b === brVal ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    const d = existing || {
+      date: today, branch: brVal, seller: defaultSeller, vendor: '', contractType: '공시',
+      customer: '', carrier: 'SK', model: '', plan: '', joinType: '기기변경',
+      usim: 0, rb: 0, extra: 0, free: 0, addon: 0,
+      cash: 0, usedPhone: 0, grade: 0, quickFee: 0, nextPay: 0, memo: ''
+    };
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '일마감 건 수정' : '일마감 개통 건 입력'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcBranch">매장</label><select class="select" id="dcBranch">${brOpts}</select></div>
+        <div class="field"><label for="dcDate">날짜</label><input class="input" id="dcDate" type="date" value="${esc(d.date)}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcSeller">판매사</label><input class="input" id="dcSeller" value="${esc(d.seller)}" placeholder="예: 황성연"></div>
+        <div class="field"><label for="dcVendor">거래처</label><input class="input" id="dcVendor" value="${esc(d.vendor)}" placeholder="예: 성연, 신창, 반추"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcCustomer">고객명</label><input class="input" id="dcCustomer" value="${esc(d.customer)}" placeholder="예: 홍길동"></div>
+        <div class="field"><label for="dcCarrier">통신사</label><select class="select" id="dcCarrier"><option ${d.carrier==='SK'?'selected':''}>SK</option><option ${d.carrier==='KT'?'selected':''}>KT</option><option ${d.carrier==='LG'?'selected':''}>LG</option></select></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcType">공시/선약/유선</label><select class="select" id="dcType"><option ${d.contractType==='공시'?'selected':''}>공시</option><option ${d.contractType==='선약'?'selected':''}>선약</option><option ${d.contractType==='유선'?'selected':''}>유선</option></select></div>
+        <div class="field"><label for="dcJoin">가입유형</label><input class="input" id="dcJoin" value="${esc(d.joinType)}" placeholder="기기변경/SMNP/LMNP"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcModel">모델명</label><input class="input" id="dcModel" value="${esc(d.model)}" placeholder="예: S942, A176"></div>
+        <div class="field"><label for="dcPlan">요금제</label><input class="input" id="dcPlan" value="${esc(d.plan)}" placeholder="예: 플러스 115"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcUsim">유심 (원)</label><input class="input" id="dcUsim" type="number" inputmode="numeric" value="${d.usim}"></div>
+        <div class="field"><label for="dcRb">R/B 리베이트 (원)</label><input class="input" id="dcRb" type="number" inputmode="numeric" value="${d.rb}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcExtra">추가 (원)</label><input class="input" id="dcExtra" type="number" inputmode="numeric" value="${d.extra}"></div>
+        <div class="field"><label for="dcFree">프리 (원, 차감은 -)</label><input class="input" id="dcFree" type="number" inputmode="numeric" value="${d.free}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcAddon">부가서비스 (원, -가능)</label><input class="input" id="dcAddon" type="number" inputmode="numeric" value="${d.addon}"></div>
+        <div class="field"><label for="dcCash">현금 (원)</label><input class="input" id="dcCash" type="number" inputmode="numeric" value="${d.cash}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcUsed">중고폰 (원)</label><input class="input" id="dcUsed" type="number" inputmode="numeric" value="${d.usedPhone}"></div>
+        <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="number" inputmode="numeric" value="${d.grade}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="number" inputmode="numeric" value="${d.quickFee}"></div>
+        <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="number" inputmode="numeric" value="${d.nextPay}"></div>
+      </div>
+      <div class="field"><label for="dcMemo">특이사항 메모</label><input class="input" id="dcMemo" value="${esc(d.memo)}" placeholder="결합·요금제 변경 약속 등"></div>
+      <div class="calc-box" id="dcCalcPreview"></div>
+      <div class="btn-row">
+        ${existing ? `<button type="button" class="btn btn-danger" id="delDcBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="saveDcBtn" style="flex:1;">실시간 저장</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    const readDc = () => ({
+      id: existing?.id || '',
+      branch: $('#dcBranch').value,
+      date: $('#dcDate').value,
+      seller: $('#dcSeller').value.trim(),
+      vendor: $('#dcVendor').value.trim(),
+      customer: $('#dcCustomer').value.trim(),
+      carrier: $('#dcCarrier').value,
+      contractType: $('#dcType').value,
+      joinType: $('#dcJoin').value.trim(),
+      model: $('#dcModel').value.trim(),
+      plan: $('#dcPlan').value.trim(),
+      usim: Number($('#dcUsim').value) || 0,
+      rb: Number($('#dcRb').value) || 0,
+      extra: Number($('#dcExtra').value) || 0,
+      free: Number($('#dcFree').value) || 0,
+      addon: Number($('#dcAddon').value) || 0,
+      cash: Number($('#dcCash').value) || 0,
+      usedPhone: Number($('#dcUsed').value) || 0,
+      grade: Number($('#dcGrade').value) || 0,
+      quickFee: Number($('#dcQuick').value) || 0,
+      nextPay: Number($('#dcNext').value) || 0,
+      memo: $('#dcMemo').value.trim()
+    });
+    const updDc = () => {
+      const v = readDc();
+      const gross = v.usim + v.rb + v.extra + v.free + v.addon;
+      const afterTax = gross > 0 ? Math.round(gross * 0.85) : gross;
+      const finalSum = afterTax + v.cash + v.usedPhone + v.grade + v.quickFee + v.nextPay;
+      $('#dcCalcPreview').innerHTML = `
+        <div class="calc-line"><span>총정산 (유심+R/B+추가+프리+부가)</span><strong>${fmt(gross)}원</strong></div>
+        <div class="calc-line"><span>세금 반영 (양수 × 85%)</span><strong>${fmt(afterTax)}원</strong></div>
+        <div class="calc-line total"><span>최종합계</span><span>${fmt(finalSum)}원</span></div>`;
+    };
+    updDc();
+    ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext'].forEach((id) => $(id).addEventListener('input', updDc));
+    $('#saveDcBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('api/daily-close', { method: 'POST', body: JSON.stringify(readDc()) });
+        closeSheet(); await loadData(); toast('일마감 건을 실시간 저장했어요!');
+      } catch (e) { toast(e.message); }
+    });
+    $('#delDcBtn')?.addEventListener('click', async () => {
+      try {
+        await apiFetch(`api/daily-close/${encodeURIComponent(existing.id)}`, { method: 'DELETE' });
+        closeSheet(); await loadData(); toast('일마감 건을 삭제했어요.');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function calcBranchPnl(b) {
+    const rev = Number(b?.revenue) || 0;
+    const expFields = ['labor', 'utilities', 'card', 'rent', 'internet', 'quickDelivery', 'mgmtFee', 'printer', 's1', 'tax', 'payback', 'etc'];
+    const totalExp = expFields.reduce((sum, k) => sum + (Number(b?.[k]) || 0), 0);
+    const net = rev - totalExp;
+    const margin = rev > 0 ? Math.round((net / rev) * 1000) / 10 : 0;
+    return { rev, totalExp, net, margin };
+  }
+
+  function renderPnl() {
+    const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const dataMap = state.pnlBranches || {};
+    $('#pnlMonthLabel').textContent = currentMonth.replace('-', '.');
+    $$('#pnlBranchChips .chip').forEach((ch) => ch.classList.toggle('active', ch.dataset.branch === pnlBranch));
+
+    if (pnlBranch === 'ALL') {
+      const sum = { revenue: 0, labor: 0, utilities: 0, card: 0, rent: 0, internet: 0, quickDelivery: 0, mgmtFee: 0, printer: 0, s1: 0, tax: 0, payback: 0, etc: 0 };
+      branches.forEach((br) => {
+        const b = dataMap[br] || {};
+        Object.keys(sum).forEach((k) => { sum[k] += Number(b[k]) || 0; });
+      });
+      const c = calcBranchPnl(sum);
+      $('#pnlBranchBadge').textContent = '전체 4매장';
+      $('#pnlHeroLabel').textContent = `${currentMonth.replace('-', '.')} 전체 예상 순수익`;
+      $('#pnlNetTotal').textContent = fmt(c.net);
+      $('#pnlRevStat').textContent = fmt(c.rev) + '원';
+      $('#pnlExpStat').textContent = '-' + fmt(c.totalExp) + '원';
+      $('#pnlMarginStat').textContent = `${c.margin}%`;
+
+      const brRows = branches.map((br) => {
+        const b = dataMap[br] || {};
+        const bc = calcBranchPnl(b);
+        return `
+          <div class="row-tap" data-open-branch="${esc(br)}">
+            <div class="row-left">
+              <div class="row-title">
+                <span>${esc(br)}</span>
+                <span class="badge ${bc.net >= 0 ? 'badge-green' : 'badge-red'}">${bc.margin}%</span>
+              </div>
+              <div class="row-sub">매출 ${fmt(bc.rev)}원 · 지출 -${fmt(bc.totalExp)}원</div>
+            </div>
+            <div class="row-right">
+              <div class="row-amt" style="color:${bc.net >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(bc.net)}<small>원</small></div>
+              <div class="row-sub">순수익</div>
+            </div>
+          </div>`;
+      }).join('');
+
+      $('#pnlBodyWrap').innerHTML = `
+        <div class="section-head">
+          <h2>매장별 순수익 요약</h2>
+          <span>매장 눌러 지출 입력</span>
+        </div>
+        <div class="list">${brRows}</div>
+        <div class="card" style="margin-top:12px;">
+          <div class="calc-line"><span>총매출 합계</span><strong>${fmt(sum.revenue)}원</strong></div>
+          <div class="calc-line"><span>인건비 합계 (급여탭 총액 ${fmt(state.payrollNetTotal || 0)}원)</span><strong>-${fmt(sum.labor)}원</strong></div>
+          <div class="calc-line"><span>공과금</span><strong>-${fmt(sum.utilities)}원</strong></div>
+          <div class="calc-line"><span>카드값</span><strong>-${fmt(sum.card)}원</strong></div>
+          <div class="calc-line"><span>월세</span><strong>-${fmt(sum.rent)}원</strong></div>
+          <div class="calc-line"><span>인터넷</span><strong>-${fmt(sum.internet)}원</strong></div>
+          <div class="calc-line"><span>퀵비</span><strong>-${fmt(sum.quickDelivery)}원</strong></div>
+          <div class="calc-line"><span>관리비</span><strong>-${fmt(sum.mgmtFee)}원</strong></div>
+          <div class="calc-line"><span>프린터</span><strong>-${fmt(sum.printer)}원</strong></div>
+          <div class="calc-line"><span>에스원</span><strong>-${fmt(sum.s1)}원</strong></div>
+          <div class="calc-line"><span>세금</span><strong>-${fmt(sum.tax)}원</strong></div>
+          <div class="calc-line"><span>페이백</span><strong>-${fmt(sum.payback)}원</strong></div>
+          <div class="calc-line"><span>기타 지출</span><strong>-${fmt(sum.etc)}원</strong></div>
+          <div class="calc-line total"><span>순수익 합계</span><span style="color:${c.net >= 0 ? 'var(--green)' : 'var(--red)'};">${fmt(c.net)}원</span></div>
+        </div>`;
+
+      $$('[data-open-branch]').forEach((el) => el.addEventListener('click', () => {
+        pnlBranch = el.dataset.openBranch;
+        renderPnl();
+      }));
+    } else {
+      const b = dataMap[pnlBranch] || { revenue: 0, labor: 0, utilities: 0, card: 0, rent: 0, internet: 0, quickDelivery: 0, mgmtFee: 0, printer: 0, s1: 0, tax: 0, payback: 0, etc: 0, memo: '' };
+      const c = calcBranchPnl(b);
+      $('#pnlBranchBadge').textContent = pnlBranch;
+      $('#pnlHeroLabel').textContent = `${pnlBranch} 예상 순수익`;
+      $('#pnlNetTotal').textContent = fmt(c.net);
+      $('#pnlRevStat').textContent = fmt(c.rev) + '원';
+      $('#pnlExpStat').textContent = '-' + fmt(c.totalExp) + '원';
+      $('#pnlMarginStat').textContent = `${c.margin}%`;
+
+      const brDcSum = (state.dailyCloses || []).filter((x) => x.branch === pnlBranch).reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+      const brPbSum = (state.paybacks || []).filter((x) => x.branch === pnlBranch).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      $('#pnlBodyWrap').innerHTML = `
+        <div class="card">
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label for="pRev" style="margin:0;">총매출 (원)</label>
+              <button type="button" class="btn btn-sm" id="pullDcRevBtn" style="min-height:34px;padding:0 10px;font-size:12px;">일마감 합계(${fmt(brDcSum)}) 불러오기</button>
+            </div>
+            <input class="input" id="pRev" type="number" inputmode="numeric" value="${b.revenue || 0}">
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="pUtil">공과금지출 (원)</label><input class="input" id="pUtil" type="number" inputmode="numeric" value="${b.utilities || 0}"></div>
+            <div class="field"><label for="pCard">카드값지출 (원)</label><input class="input" id="pCard" type="number" inputmode="numeric" value="${b.card || 0}"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="pRent">월세지출 (원)</label><input class="input" id="pRent" type="number" inputmode="numeric" value="${b.rent || 0}"></div>
+            <div class="field"><label for="pInternet">인터넷지출 (원)</label><input class="input" id="pInternet" type="number" inputmode="numeric" value="${b.internet || 0}"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="pQuick">퀵비지출 (원)</label><input class="input" id="pQuick" type="number" inputmode="numeric" value="${b.quickDelivery || 0}"></div>
+            <div class="field"><label for="pMgmt">관리비지출 (원)</label><input class="input" id="pMgmt" type="number" inputmode="numeric" value="${b.mgmtFee || 0}"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="pPrinter">프린터지출 (원)</label><input class="input" id="pPrinter" type="number" inputmode="numeric" value="${b.printer || 0}"></div>
+            <div class="field"><label for="pS1">에스원지출 (원)</label><input class="input" id="pS1" type="number" inputmode="numeric" value="${b.s1 || 0}"></div>
+          </div>
+          <div class="grid-2">
+            <div class="field"><label for="pLabor">인건비 (원)</label><input class="input" id="pLabor" type="number" inputmode="numeric" value="${b.labor || 0}"></div>
+            <div class="field"><label for="pTax">세금지출 (원)</label><input class="input" id="pTax" type="number" inputmode="numeric" value="${b.tax || 0}"></div>
+          </div>
+          <div class="field">
+            <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+              <label for="pPayback" style="margin:0;">페이백지출 (원)</label>
+              <button type="button" class="btn btn-sm" id="pullPbBtn" style="min-height:34px;padding:0 10px;font-size:12px;">페이백 합계(${fmt(brPbSum)}) 불러오기</button>
+            </div>
+            <input class="input" id="pPayback" type="number" inputmode="numeric" value="${b.payback || 0}">
+          </div>
+          <div class="field">
+            <label for="pEtc">기타지출 (원)</label>
+            <input class="input" id="pEtc" type="number" inputmode="numeric" value="${b.etc || 0}">
+          </div>
+          <div class="field">
+            <label for="pMemo">메모</label>
+            <input class="input" id="pMemo" value="${esc(b.memo || '')}" placeholder="특이사항이나 정산 메모">
+          </div>
+          <div class="calc-box" id="pnlLivePreview"></div>
+          <button type="button" class="btn btn-key" id="savePnlBtn" style="width:100%;">${esc(pnlBranch)} ${currentMonth.replace('-', '.')} 정산 저장</button>
+        </div>`;
+
+      const readDraft = () => ({
+        revenue: Number($('#pRev').value) || 0,
+        utilities: Number($('#pUtil').value) || 0,
+        card: Number($('#pCard').value) || 0,
+        rent: Number($('#pRent').value) || 0,
+        internet: Number($('#pInternet').value) || 0,
+        quickDelivery: Number($('#pQuick').value) || 0,
+        mgmtFee: Number($('#pMgmt').value) || 0,
+        printer: Number($('#pPrinter').value) || 0,
+        s1: Number($('#pS1').value) || 0,
+        labor: Number($('#pLabor').value) || 0,
+        tax: Number($('#pTax').value) || 0,
+        payback: Number($('#pPayback').value) || 0,
+        etc: Number($('#pEtc').value) || 0,
+        memo: $('#pMemo').value.trim()
+      });
+      const updateLive = () => {
+        const d = readDraft();
+        const lc = calcBranchPnl(d);
+        $('#pnlNetTotal').textContent = fmt(lc.net);
+        $('#pnlRevStat').textContent = fmt(lc.rev) + '원';
+        $('#pnlExpStat').textContent = '-' + fmt(lc.totalExp) + '원';
+        $('#pnlMarginStat').textContent = `${lc.margin}%`;
+        $('#pnlLivePreview').innerHTML = `
+          <div class="calc-line"><span>총매출</span><strong>${fmt(lc.rev)}원</strong></div>
+          <div class="calc-line"><span>총 지출 (인건비+고정비+변동비)</span><strong>-${fmt(lc.totalExp)}원</strong></div>
+          <div class="calc-line total"><span>순수익 (${lc.margin}%)</span><span style="color:${lc.net >= 0 ? 'var(--green)' : 'var(--red)'};">${fmt(lc.net)}원</span></div>`;
+      };
+      updateLive();
+      $('#pullDcRevBtn')?.addEventListener('click', () => {
+        $('#pRev').value = brDcSum;
+        updateLive();
+        toast(`${pnlBranch} 일마감 세금(85%) 합계를 불러왔어요!`);
+      });
+      $('#pullPbBtn')?.addEventListener('click', () => {
+        $('#pPayback').value = brPbSum;
+        updateLive();
+        toast(`${pnlBranch} 페이백 합계를 불러왔어요!`);
+      });
+      ['#pRev','#pUtil','#pCard','#pRent','#pInternet','#pQuick','#pMgmt','#pPrinter','#pS1','#pLabor','#pTax','#pPayback','#pEtc'].forEach((id) => $(id).addEventListener('input', updateLive));
+      $('#savePnlBtn').addEventListener('click', async () => {
+        try {
+          await apiFetch('api/pnl', {
+            method: 'POST',
+            body: JSON.stringify({ month: currentMonth, branch: pnlBranch, ...readDraft() })
+          });
+          await loadData();
+          toast(`${pnlBranch} 정산 내역을 저장했어요!`);
+        } catch (e) { toast(e.message); }
+      });
+    }
+  }
+
+  function renderPayroll(mode) {
+    $('#monthLabel').textContent = currentMonth.replace('-', '.');
+
+    if (mode === 'owner') {
+      $('#ownerPayrollWrap').style.display = 'block';
+      $('#memberPayrollWrap').style.display = 'none';
+      $('#ownerHeroActions').style.display = 'flex';
+      $('#heroLabelText').textContent = '이번 달 총 실수령 예정액';
+
+      let sumBase = 0, sumInc = 0, sumDeduct = 0, sumNet = 0, paidCount = 0;
+      const rowsHtml = state.staff.map((s) => {
+        const c = state.payroll[s.id] || { base: s.base, sales: 0, deals: 0, incentive: 0, bonus: 0, deduct: 0, net: s.base, paid: false };
+        sumBase += c.base; sumInc += c.incentive + c.bonus; sumDeduct += c.deduct; sumNet += c.net;
+        if (c.paid) paidCount++;
+
+        const incDetail = s.incType === 'rate' ? `매출 ${fmt(c.sales)}원 × ${s.incRate}%`
+          : s.incType === 'per_deal' ? `${c.deals}건 × ${fmt(s.incPerDeal)}원`
+          : s.incType === 'combo' ? `매출 ${s.incRate}% + ${c.deals}건`
+          : '고정급';
+        return `
+          <div class="row-tap" data-pay-staff="${esc(s.id)}">
+            <div class="row-left">
+              <div class="row-title">
+                <span>${esc(s.name)}</span>
+                <span class="badge ${c.paid ? 'badge-green' : 'badge-amber'}">${c.paid ? '지급완료' : '지급전'}</span>
+              </div>
+              <div class="row-sub">${esc(s.role)} · 기본 ${fmt(c.base)}원 · 인센 ${fmt(c.incentive + c.bonus)}원 (${incDetail})</div>
+            </div>
+            <div class="row-right">
+              <div class="row-amt">${fmt(c.net)}<small>원</small></div>
+              <div class="row-sub">공제 -${fmt(c.deduct)}원</div>
+            </div>
+          </div>`;
+      }).join('');
+
+      $('#heroNetTotal').textContent = fmt(sumNet);
+      $('#heroBaseTotal').textContent = fmt(sumBase) + '원';
+      $('#heroIncentiveTotal').textContent = fmt(sumInc) + '원';
+      $('#heroDeductTotal').textContent = '-' + fmt(sumDeduct) + '원';
+      $('#paidSummaryTag').textContent = `${paidCount} / ${state.staff.length} 지급`;
+
+      $('#payrollList').innerHTML = state.staff.length ? rowsHtml : `<div class="empty">아직 등록된 직원이 없습니다.<br>오른쪽 위 <b>직원 추가</b>를 눌러 등록해 보세요.</div>`;
+
+      // CSV export
+      const csvRows = [['월', '이름', '직책', '기본급', '매출', '건수', '인센티브', '추가수당', '공제합계', '실수령액', '지급여부', '메모']];
+      state.staff.forEach((s) => {
+        const c = state.payroll[s.id] || {};
+        csvRows.push([currentMonth, s.name, s.role, c.base||0, c.sales||0, c.deals||0, c.incentive||0, c.bonus||0, c.deduct||0, c.net||0, c.paid ? '지급완료' : '지급전', (c.memo || '').replace(/\n/g, ' ')]);
+      });
+      const csv = '\uFEFF' + csvRows.map((r) => r.map((x) => `"${String(x).replace(/"/g, '""')}"`).join(',')).join('\n');
+      const url = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8;' }));
+      const a = $('#csvExportBtn');
+      a.setAttribute('download', `hanacompany-payroll-${currentMonth}.csv`);
+      if (a.dataset.url) URL.revokeObjectURL(a.dataset.url);
+      a.dataset.url = url;
+      a.href = url;
+
+      $$('[data-pay-staff]').forEach((el) => el.addEventListener('click', () => openPaySheet(el.dataset.payStaff)));
+    } else {
+      // Employee or owner preview mode
+      $('#ownerPayrollWrap').style.display = 'none';
+      $('#memberPayrollWrap').style.display = 'block';
+      $('#ownerHeroActions').style.display = 'none';
+      const person = mode === 'preview' ? state.staff.find((x) => x.id === previewStaffId) : state.me;
+      const slip = mode === 'preview' ? (person ? state.payroll[person.id] : null) : state.myPayroll;
+      if (!person || !slip) {
+        $('#memberSlipCard').innerHTML = `<div class="empty">표시할 급여 내역이 없습니다.</div>`;
+        return;
+      }
+      $('#heroLabelText').textContent = `${person.name}님 ${currentMonth.replace('-', '.')} 실수령액`;
+      $('#heroNetTotal').textContent = fmt(slip.net);
+      $('#heroBaseTotal').textContent = fmt(slip.base) + '원';
+      $('#heroIncentiveTotal').textContent = fmt(slip.incentive + slip.bonus) + '원';
+      $('#heroDeductTotal').textContent = '-' + fmt(slip.deduct) + '원';
+      $('#paidSummaryTag').textContent = slip.paid ? '지급완료' : '지급 예정';
+      $('#memberSlipTitle').textContent = `${person.name}님 급여 명세서`;
+      $('#memberSlipRole').textContent = `${person.role} · 본인 전용`;
+
+      $('#memberSlipCard').innerHTML = `
+        <div class="calc-line"><span>기본급</span><strong>${fmt(slip.base)}원</strong></div>
+        <div class="calc-line"><span>인센티브 (자동 계산)</span><strong>+${fmt(slip.incentive)}원</strong></div>
+        <div class="calc-line"><span>추가 수당 · 상여</span><strong>+${fmt(slip.bonus)}원</strong></div>
+        <div class="calc-line"><span>원천징수/세금 (${person.taxRate || 0}%)</span><strong>-${fmt(slip.tax)}원</strong></div>
+        <div class="calc-line"><span>기타 공제</span><strong>-${fmt(slip.deductExtra)}원</strong></div>
+        <div class="calc-line total"><span>실수령액</span><span>${fmt(slip.net)}원</span></div>
+        ${slip.memo ? `<p class="muted-note" style="margin-top:12px;">메모: ${esc(slip.memo)}</p>` : ''}
+      `;
+    }
+  }
+
+  function openPaySheet(staffId) {
+    const s = state.staff.find((x) => x.id === staffId);
+    if (!s) return;
+    const p = state.payroll[staffId] || { sales: 0, deals: 0, bonus: 0, deductExtra: 0, paid: false, memo: '' };
+    const localCalc = (draft) => {
+      let inc = 0;
+      if (s.incType === 'rate') inc = Math.round(draft.sales * s.incRate / 100);
+      else if (s.incType === 'per_deal') inc = Math.round(draft.deals * s.incPerDeal);
+      else if (s.incType === 'combo') inc = Math.round(draft.sales * s.incRate / 100 + draft.deals * s.incPerDeal);
+      const gross = s.base + inc + draft.bonus;
+      const tax = Math.round(gross * (s.taxRate || 0) / 100);
+      const deduct = tax + draft.deductExtra;
+      return { base: s.base, inc, bonus: draft.bonus, tax, deductExtra: draft.deductExtra, deduct, net: Math.max(0, gross - deduct) };
+    };
+
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${esc(s.name)} · ${currentMonth.replace('-', '.')} 정산</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="muted-note" style="margin-bottom:12px;">${esc(s.role)} · 기본급 ${fmt(s.base)}원 · ${INC_TYPE_LABEL[s.incType] || '인센 없음'}${s.taxRate ? ` · 공제율 ${s.taxRate}%` : ''}</div>
+      <div class="grid-2">
+        <div class="field"><label for="fSales">이번 달 매출 (원)</label><input class="input" id="fSales" type="number" inputmode="numeric" value="${p.sales || 0}"></div>
+        <div class="field"><label for="fDeals">성과 건수 (건)</label><input class="input" id="fDeals" type="number" inputmode="numeric" value="${p.deals || 0}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="fBonus">추가 수당·상여 (원)</label><input class="input" id="fBonus" type="number" inputmode="numeric" value="${p.bonus || 0}"></div>
+        <div class="field"><label for="fDeductExtra">기타 공제 (원)</label><input class="input" id="fDeductExtra" type="number" inputmode="numeric" value="${p.deductExtra || 0}"></div>
+      </div>
+      <div class="field"><label for="fMemo">정산 메모</label><input class="input" id="fMemo" value="${esc(p.memo || '')}" placeholder="예: 야간 픽업 수당 포함"></div>
+      <div class="calc-box" id="payCalcPreview"></div>
+      <label class="action-item" style="margin-bottom:14px;cursor:pointer;">
+        <input type="checkbox" class="chk" id="fPaid" ${p.paid ? 'checked' : ''}><span>이 달 급여 지급 완료</span>
+      </label>
+      <div class="btn-row">
+        <button type="button" class="btn" id="copySlipBtn" style="flex:1;">명세서 복사</button>
+        <button type="button" class="btn btn-key" id="savePayBtn" style="flex:1.4;">저장하기</button>
+      </div>
+    `);
+    const updatePreview = () => {
+      const draft = {
+        sales: Number($('#fSales').value) || 0, deals: Number($('#fDeals').value) || 0,
+        bonus: Number($('#fBonus').value) || 0, deductExtra: Number($('#fDeductExtra').value) || 0
+      };
+      const c = localCalc(draft);
+      $('#payCalcPreview').innerHTML = `
+        <div class="calc-line"><span>기본급</span><strong>${fmt(c.base)}원</strong></div>
+        <div class="calc-line"><span>자동 계산 인센티브</span><strong>+${fmt(c.inc)}원</strong></div>
+        <div class="calc-line"><span>추가 수당·상여</span><strong>+${fmt(c.bonus)}원</strong></div>
+        <div class="calc-line"><span>원천징수/세금 (${s.taxRate || 0}%)</span><strong>-${fmt(c.tax)}원</strong></div>
+        <div class="calc-line"><span>기타 공제</span><strong>-${fmt(c.deductExtra)}원</strong></div>
+        <div class="calc-line total"><span>실수령 예정액</span><span>${fmt(c.net)}원</span></div>
+      `;
+      return { draft, c };
+    };
+    updatePreview();
+    ['#fSales', '#fDeals', '#fBonus', '#fDeductExtra'].forEach((id) => $(id).addEventListener('input', updatePreview));
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#copySlipBtn').addEventListener('click', () => {
+      const { c } = updatePreview();
+      const txt = `[하나컴퍼니 ${currentMonth} 급여 명세]\n이름: ${s.name} (${s.role})\n기본급: ${fmt(c.base)}원\n인센티브: ${fmt(c.inc)}원\n추가 수당: ${fmt(c.bonus)}원\n공제 합계: -${fmt(c.deduct)}원\n실수령액: ${fmt(c.net)}원${$('#fMemo').value ? `\n메모: ${$('#fMemo').value}` : ''}`;
+      openCopySheet(`${s.name} 급여 명세서`, txt);
+    });
+    $('#savePayBtn').addEventListener('click', async () => {
+      const { draft } = updatePreview();
+      try {
+        await apiFetch('api/payroll', {
+          method: 'POST',
+          body: JSON.stringify({ month: currentMonth, staffId, ...draft, memo: $('#fMemo').value.trim(), paid: $('#fPaid').checked })
+        });
+        closeSheet();
+        await loadData();
+        toast('정산 내역을 저장했어요');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function renderStaff() {
+    $('#staffCountLabel').textContent = `${state.staff.length}명`;
+    $('#staffList').innerHTML = state.staff.length ? state.staff.map((s) => {
+      const rule = s.incType === 'rate' ? `매출 ${s.incRate}%`
+        : s.incType === 'per_deal' ? `건당 ${fmt(s.incPerDeal)}원`
+        : s.incType === 'combo' ? `매출 ${s.incRate}% + 건당 ${fmt(s.incPerDeal)}원`
+        : '고정급';
+      return `
+        <div class="card" style="padding:14px 16px;margin-bottom:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;" data-edit-staff="${esc(s.id)}">
+            <div class="row-left">
+              <div class="row-title">
+                <span>${esc(s.name)}</span>
+                <span class="badge badge-quiet">${esc(s.role)}</span>
+                <span class="badge ${s.isBound ? 'badge-green' : 'badge-amber'}">${s.isBound ? '계정 연결됨' : '미연결'}</span>
+              </div>
+              <div class="row-sub">기본 ${fmt(s.base)}원 · ${rule} · 공제 ${s.taxRate || 0}%</div>
+            </div>
+            <svg class="glyph" style="color:var(--quiet);" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
+          </div>
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:10px;padding-top:10px;background:var(--fill);border-radius:12px;padding:8px 12px;">
+            <div>
+              <span style="font-size:11px;color:var(--quiet);display:block;">본인 확인 연결 코드</span>
+              <span class="code-pill" style="padding:0;background:transparent;">${esc(s.claimCode || '')}</span>
+            </div>
+            <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" style="background:var(--card);min-height:38px;padding:0 10px;" data-copy-code="${esc(s.claimCode || '')}">복사</button>
+              <button type="button" class="btn btn-sm" style="background:var(--card);min-height:38px;padding:0 10px;" data-reset-code="${esc(s.id)}">재발급</button>
+            </div>
+          </div>
+        </div>`;
+    }).join('') : `<div class="empty">등록된 직원이 없습니다.</div>`;
+
+    $$('[data-edit-staff]').forEach((el) => el.addEventListener('click', () => openStaffSheet(el.dataset.editStaff)));
+    $$('[data-copy-code]').forEach((btn) => btn.addEventListener('click', (e) => {
+      e.stopPropagation();
+      openCopySheet('직원 본인 확인 연결 코드', `하나컴퍼니 본인 급여 확인 연결 코드: ${btn.dataset.copyCode}\n\n앱을 열고 위 6자리 코드를 입력하면 본인 급여명세서만 조회할 수 있습니다.`);
+    }));
+    $$('[data-reset-code]').forEach((btn) => btn.addEventListener('click', async (e) => {
+      e.stopPropagation();
+      try {
+        await apiFetch(`api/staff/${encodeURIComponent(btn.dataset.resetCode)}/reset-code`, { method: 'POST' });
+        await loadData();
+        toast('새 연결 코드를 발급하고 기존 연결을 해제했어요');
+      } catch (err) { toast(err.message); }
+    }));
+  }
+
+  function openStaffSheet(staffId) {
+    const existing = staffId ? state.staff.find((x) => x.id === staffId) : null;
+    const s = existing || { id: '', name: '', role: '', base: 2500000, incType: 'rate', incRate: 5, incPerDeal: 0, taxRate: 3.3, phone: '', memo: '' };
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '직원 정보 수정' : '새 직원 등록'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="sName">이름</label><input class="input" id="sName" value="${esc(s.name)}" placeholder="예: 김민수"></div>
+        <div class="field"><label for="sRole">직책 · 역할</label><input class="input" id="sRole" value="${esc(s.role)}" placeholder="예: 매니저"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="sBase">기본급 (원)</label><input class="input" id="sBase" type="number" inputmode="numeric" value="${s.base || 0}"></div>
+        <div class="field"><label for="sTax">공제율 (%)</label><input class="input" id="sTax" type="number" step="0.1" inputmode="decimal" value="${s.taxRate ?? 3.3}"></div>
+      </div>
+      <div class="field">
+        <label for="sIncType">인센티브 계산 방식</label>
+        <select class="select" id="sIncType">
+          <option value="rate" ${s.incType === 'rate' ? 'selected' : ''}>매출 비율 (%)</option>
+          <option value="per_deal" ${s.incType === 'per_deal' ? 'selected' : ''}>건당 고정액 (원)</option>
+          <option value="combo" ${s.incType === 'combo' ? 'selected' : ''}>매출 비율 + 건당 혼합</option>
+          <option value="none" ${s.incType === 'none' ? 'selected' : ''}>인센티브 없음 (고정급)</option>
+        </select>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="sIncRate">매출 인센 비율 (%)</label><input class="input" id="sIncRate" type="number" step="0.1" inputmode="decimal" value="${s.incRate || 0}"></div>
+        <div class="field"><label for="sIncPerDeal">건당 금액 (원)</label><input class="input" id="sIncPerDeal" type="number" inputmode="numeric" value="${s.incPerDeal || 0}"></div>
+      </div>
+      <div class="field"><label for="sPhone">연락처</label><input class="input" id="sPhone" value="${esc(s.phone || '')}" placeholder="010-0000-0000"></div>
+      <div class="field"><label for="sMemo">메모</label><input class="input" id="sMemo" value="${esc(s.memo || '')}" placeholder="정산 기준이나 특이사항"></div>
+      <div class="btn-row" style="margin-top:14px;">
+        ${existing ? `<button type="button" class="btn btn-danger" id="delStaffBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="saveStaffBtn" style="flex:1;">저장하기</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    if (existing) {
+      $('#delStaffBtn').addEventListener('click', async () => {
+        try {
+          await apiFetch(`api/staff/${encodeURIComponent(s.id)}`, { method: 'DELETE' });
+          closeSheet(); await loadData(); toast('직원을 삭제했어요');
+        } catch (e) { toast(e.message); }
+      });
+    }
+    $('#saveStaffBtn').addEventListener('click', async () => {
+      const name = $('#sName').value.trim();
+      if (!name) { toast('이름을 입력해 주세요'); return; }
+      try {
+        await apiFetch('api/staff', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: s.id, name, role: $('#sRole').value.trim() || '직원',
+            base: Number($('#sBase').value) || 0, taxRate: Number($('#sTax').value) || 0,
+            incType: $('#sIncType').value, incRate: Number($('#sIncRate').value) || 0,
+            incPerDeal: Number($('#sIncPerDeal').value) || 0,
+            phone: $('#sPhone').value.trim(), memo: $('#sMemo').value.trim()
+          })
+        });
+        closeSheet(); await loadData(); toast(existing ? '직원 정보를 수정했어요' : '직원을 등록했어요');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function renderAttendance(mode) {
+    const wrap = $('#attendanceCardWrap');
+    if (!wrap) return;
+    const today = state.today || new Date().toISOString().slice(0, 10);
+
+    if (mode === 'owner') {
+      const attMap = state.todayAttendance || {};
+      const clockedInCnt = state.staff.filter((s) => attMap[s.id]?.clockIn).length;
+      const rows = state.staff.map((s) => {
+        const a = attMap[s.id] || {};
+        const statusCls = a.clockOut ? 'badge-quiet' : a.clockIn ? 'badge-green' : 'badge-amber';
+        const statusTxt = a.clockOut ? `퇴근 ${a.clockOut}` : a.clockIn ? `출근 ${a.clockIn}` : '미출근';
+        return `
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;">
+            <div style="min-width:0;">
+              <span style="font-size:14px;font-weight:600;">${esc(s.name)}</span>
+              <span class="badge ${statusCls}" style="margin-left:6px;">${esc(statusTxt)}</span>
+              ${a.clockIn && a.clockOut ? `<span style="font-size:12px;color:var(--quiet);margin-left:4px;">(${esc(a.clockIn)}~${esc(a.clockOut)})</span>` : ''}
+            </div>
+            <div style="display:flex;gap:4px;flex-shrink:0;">
+              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:in">오픈</button>
+              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:out">퇴근</button>
+            </div>
+          </div>`;
+      }).join('');
+      wrap.innerHTML = `
+        <div class="card" style="padding:16px;">
+          <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
+            <div>
+              <strong style="font-size:16px;">오늘 실시간 출근·퇴근</strong>
+              <div class="muted-note">${esc(today)} · 출근 ${clockedInCnt} / ${state.staff.length}명</div>
+            </div>
+            <button type="button" class="btn btn-sm" id="ownerDayoffBtn" style="min-height:40px;">휴무 등록</button>
+          </div>
+          ${state.staff.length ? rows : '<div class="muted-note">직원을 먼저 등록해 주세요.</div>'}
+        </div>`;
+
+      $$('[data-clock-staff]').forEach((btn) => btn.addEventListener('click', async () => {
+        const [staffId, action] = btn.dataset.clockStaff.split(':');
+        try {
+          const r = await apiFetch('api/attendance/clock', { method: 'POST', body: JSON.stringify({ staffId, action }) });
+          await loadData();
+          toast(`${r.name} ${action === 'in' ? '오픈(출근)' : '퇴근'} ${r.time} 기록 완료`);
+        } catch (e) { toast(e.message); }
+      }));
+      $('#ownerDayoffBtn')?.addEventListener('click', () => openDayoffSheet(true));
+    } else {
+      const myAtt = mode === 'preview'
+        ? ((state.todayAttendance && state.todayAttendance[previewStaffId]) || { clockIn: '', clockOut: '' })
+        : (state.myTodayAttendance || { clockIn: '', clockOut: '' });
+      const team = mode === 'preview'
+        ? state.staff.map((s) => ({ name: s.name, clockIn: state.todayAttendance?.[s.id]?.clockIn || '', clockOut: state.todayAttendance?.[s.id]?.clockOut || '' }))
+        : (state.teamTodayAttendance || []);
+      const pills = team.map((t) => {
+        const cls = t.clockOut ? 'badge-quiet' : t.clockIn ? 'badge-green' : 'badge-amber';
+        const txt = t.clockOut ? `${t.name} 퇴근` : t.clockIn ? `${t.name} 출근` : `${t.name} 대기`;
+        return `<span class="badge ${cls}">${esc(txt)}</span>`;
+      }).join('');
+
+      wrap.innerHTML = `
+        <div class="card" style="padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
+            <div>
+              <strong style="font-size:16px;">오늘 오픈 · 퇴근 체크</strong>
+              <div class="muted-note">${esc(today)} · 출근 ${esc(myAtt.clockIn || '—')} · 퇴근 ${esc(myAtt.clockOut || '—')}</div>
+            </div>
+            <button type="button" class="btn btn-sm" id="memberDayoffBtn" style="min-height:40px;">휴무 신청</button>
+          </div>
+          <div class="btn-row">
+            <button type="button" class="btn btn-key" id="myClockInBtn" style="flex:1;">오픈(출근) 체크</button>
+            <button type="button" class="btn" id="myClockOutBtn" style="flex:1;">퇴근 체크</button>
+          </div>
+          ${team.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">${pills}</div>` : ''}
+        </div>`;
+
+      const doClock = async (action) => {
+        if (mode === 'preview') { toast('미리보기 모드에서는 체크되지 않아요'); return; }
+        try {
+          const r = await apiFetch('api/attendance/clock', { method: 'POST', body: JSON.stringify({ action }) });
+          await loadData();
+          toast(`${action === 'in' ? '오픈(출근)' : '퇴근'} ${r.time} 실시간 체크 완료!`);
+        } catch (e) { toast(e.message); }
+      };
+      $('#myClockInBtn')?.addEventListener('click', () => doClock('in'));
+      $('#myClockOutBtn')?.addEventListener('click', () => doClock('out'));
+      $('#memberDayoffBtn')?.addEventListener('click', () => {
+        if (mode === 'preview') { toast('미리보기 모드에서는 등록되지 않아요'); return; }
+        openDayoffSheet(false);
+      });
+    }
+  }
+
+  function openDayoffSheet(isOwnerMode) {
+    const today = state.today || new Date().toISOString().slice(0, 10);
+    const staffOpts = state.staff.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${isOwnerMode ? '휴무 등록 (전체 공유)' : '내 휴무일 등록 (전체 공유)'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <p class="muted-note" style="margin-bottom:12px;">등록한 휴무일은 사장님과 전 직원의 스케줄 탭에 바로 공유됩니다.</p>
+      ${isOwnerMode ? `<div class="field"><label for="doStaff">직원</label><select class="select" id="doStaff">${staffOpts}</select></div>` : ''}
+      <div class="field"><label for="doDate">휴무 날짜</label><input class="input" id="doDate" type="date" value="${esc(today)}"></div>
+      <div class="field"><label for="doNote">사유·메모 (선택)</label><input class="input" id="doNote" placeholder="예: 개인 사정, 병원 예약"></div>
+      <button type="button" class="btn btn-key" id="saveDayoffBtn" style="width:100%;margin-top:8px;">휴무 등록하기</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#saveDayoffBtn').addEventListener('click', async () => {
+      try {
+        const body = { date: $('#doDate').value, note: $('#doNote').value.trim() };
+        if (isOwnerMode) body.staffName = $('#doStaff').value;
+        await apiFetch('api/dayoff', { method: 'POST', body: JSON.stringify(body) });
+        closeSheet(); await loadData(); toast('휴무일을 등록하고 팀에 공유했어요!');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function renderPaybacks() {
+    const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const all = state.paybacks || [];
+    const list = pbBranch === 'ALL' ? all : all.filter((x) => x.branch === pbBranch);
+    $('#pbMonthLabel').textContent = currentMonth.replace('-', '.');
+    $('#pbBranchBadge').textContent = pbBranch === 'ALL' ? '전체 4매장' : pbBranch;
+    $$('#pbBranchChips .chip').forEach((ch) => ch.classList.toggle('active', ch.dataset.pbBranch === pbBranch));
+
+    const total = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const unpaid = list.filter((x) => !x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    const paid = list.filter((x) => x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+    $('#pbTotalAmt').textContent = fmt(total);
+    $('#pbUnpaidStat').textContent = fmt(unpaid) + '원';
+    $('#pbPaidStat').textContent = fmt(paid) + '원';
+    $('#pbCountStat').textContent = `${list.length}건`;
+    $('#pbListSub').textContent = `${list.length}건`;
+
+    if (pbBranch === 'ALL') {
+      const sumRows = branches.map((br) => {
+        const sub = all.filter((x) => x.branch === br);
+        const brTot = sub.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        const brUnp = sub.filter((x) => !x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
+        return `<div class="calc-line"><span>${esc(br)} (${sub.length}건 · 미지급 ${fmt(brUnp)}원)</span><strong>${fmt(brTot)}원</strong></div>`;
+      }).join('');
+      $('#pbSummaryWrap').innerHTML = `<div class="card" style="padding:14px 16px;margin-bottom:10px;"><strong style="font-size:14px;display:block;margin-bottom:8px;">월말 매장별 페이백 합계</strong>${sumRows}</div>`;
+    } else {
+      $('#pbSummaryWrap').innerHTML = '';
+    }
+
+    $('#paybackList').innerHTML = list.length ? list.map((x) => `
+      <div class="row-tap" style="align-items:center;">
+        <label class="chk-wrap"><input type="checkbox" class="chk" data-pb-chk="${esc(x.id)}" ${x.paid ? 'checked' : ''}></label>
+        <div class="row-left" data-edit-pb="${esc(x.id)}">
+          <div class="row-title ${x.paid ? 'done-text' : ''}">
+            <span>${esc(x.customer || '고객')}</span>
+            <span class="badge badge-blue">${esc(x.branch)}</span>
+            <span class="badge ${x.paid ? 'badge-green' : 'badge-amber'}">${x.paid ? '지급완료' : '미지급'}</span>
+          </div>
+          <div class="row-sub">${esc(x.bankAccount || '계좌 미입력')} · ${esc(x.date)}${x.seller ? ' · ' + esc(x.seller) : ''}</div>
+        </div>
+        <div class="row-right" data-edit-pb="${esc(x.id)}">
+          <div class="row-amt">${fmt(x.amount)}<small>원</small></div>
+        </div>
+      </div>`).join('') : `<div class="empty">이번 달 등록된 페이백 건이 없습니다.<br>위 <strong>페이백 추가</strong> 버튼으로 고객 계좌를 등록해 주세요.</div>`;
+
+    $$('[data-pb-chk]').forEach((chk) => chk.addEventListener('change', async (e) => {
+      try {
+        await apiFetch(`api/payback/${encodeURIComponent(chk.dataset.pbChk)}/toggle`, { method: 'POST', body: JSON.stringify({ paid: e.target.checked }) });
+        await loadData();
+        toast(e.target.checked ? '지급완료 처리했어요!' : '미지급으로 변경했어요.');
+      } catch (err) { toast(err.message); }
+    }));
+    $$('[data-edit-pb]').forEach((el) => el.addEventListener('click', () => openPaybackSheet(el.dataset.editPb)));
+  }
+
+  function openPaybackSheet(pbId = null) {
+    const existing = pbId ? (state.paybacks || []).find((x) => x.id === pbId) : null;
+    const today = state.today || new Date().toISOString().slice(0, 10);
+    const brList = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const brVal = existing?.branch || (pbBranch !== 'ALL' ? pbBranch : '본점');
+    const brOpts = brList.map((b) => `<option value="${esc(b)}" ${b === brVal ? 'selected' : ''}>${esc(b)}</option>`).join('');
+    const d = existing || { branch: brVal, date: today, customer: '', bankAccount: '', amount: 0, seller: '', paid: false, memo: '' };
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '페이백 수정' : '페이백 등록 (대표자 전용)'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="pbBr">매장</label><select class="select" id="pbBr">${brOpts}</select></div>
+        <div class="field"><label for="pbDate">개통/지급일</label><input class="input" id="pbDate" type="date" value="${esc(d.date)}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="pbCust">고객명</label><input class="input" id="pbCust" value="${esc(d.customer)}" placeholder="예: 홍길동"></div>
+        <div class="field"><label for="pbAmt">금액 (원)</label><input class="input" id="pbAmt" type="number" inputmode="numeric" value="${d.amount}"></div>
+      </div>
+      <div class="field"><label for="pbBank">은행 및 계좌번호</label><input class="input" id="pbBank" value="${esc(d.bankAccount)}" placeholder="예: 국민 123456-78-901234"></div>
+      <div class="grid-2">
+        <div class="field"><label for="pbSeller">담당 판매사</label><input class="input" id="pbSeller" value="${esc(d.seller)}" placeholder="예: 황성연"></div>
+        <div class="field"><label for="pbMemo">메모</label><input class="input" id="pbMemo" value="${esc(d.memo)}" placeholder="약속일 등"></div>
+      </div>
+      <label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="pbPaid" ${d.paid?'checked':''}><span>지급완료</span></label>
+      <div class="btn-row">
+        ${existing ? `<button type="button" class="btn btn-danger" id="delPbBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="savePbBtn" style="flex:1;">저장</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#savePbBtn').addEventListener('click', async () => {
+      try {
+        await apiFetch('api/payback', {
+          method: 'POST',
+          body: JSON.stringify({
+            id: existing?.id || '',
+            branch: $('#pbBr').value,
+            date: $('#pbDate').value,
+            customer: $('#pbCust').value.trim(),
+            bankAccount: $('#pbBank').value.trim(),
+            amount: Number($('#pbAmt').value) || 0,
+            seller: $('#pbSeller').value.trim(),
+            paid: !!$('#pbPaid').checked,
+            memo: $('#pbMemo').value.trim()
+          })
+        });
+        closeSheet(); await loadData(); toast('페이백 정보를 저장했어요!');
+      } catch (e) { toast(e.message); }
+    });
+    $('#delPbBtn')?.addEventListener('click', async () => {
+      try {
+        await apiFetch(`api/payback/${encodeURIComponent(existing.id)}`, { method: 'DELETE' });
+        closeSheet(); await loadData(); toast('페이백 건을 삭제했어요.');
+      } catch (e) { toast(e.message); }
+    });
+  }
+
+  function renderSchedule(mode) {
+    renderAttendance(mode);
+    const list = schedFilter === 'all' ? state.schedules : state.schedules.filter((x) => x.type === schedFilter);
+    $('#schedCountLabel').textContent = `${list.length}건`;
+    const myName = mode === 'member' ? (state.me?.name || '') : '';
+    $('#scheduleList').innerHTML = list.length ? list.map((item) => {
+      const tp = SCHED_TYPE[item.type] || SCHED_TYPE.work;
+      const canCancelOwn = mode === 'member' && item.type === 'off' && item.staff === myName;
+      return `
+        <div class="row-tap" style="align-items:center;">
+          ${mode === 'owner' ? `<label class="chk-wrap"><input type="checkbox" class="chk" data-sched-chk="${esc(item.id)}" ${item.done ? 'checked' : ''}></label>` : ''}
+          <div class="row-left" ${mode === 'owner' ? `data-edit-sched="${esc(item.id)}"` : ''}>
+            <div class="row-title ${item.done ? 'done-text' : ''}">
+              <span>${esc(item.title)}</span>
+              <span class="badge ${tp.cls}">${tp.label}</span>
+            </div>
+            <div class="row-sub">${esc(item.date)}${item.time ? ' · ' + esc(item.time) : ''} · ${esc(item.staff || '전체')}</div>
+          </div>
+          ${canCancelOwn ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:38px;padding:0 10px;font-size:12px;" data-cancel-off="${esc(item.id)}">취소</button>` : ''}
+        </div>`;
+    }).join('') : `<div class="empty">등록된 스케줄이 없습니다.</div>`;
+
+    if (mode === 'owner') {
+      $$('[data-sched-chk]').forEach((chk) => chk.addEventListener('change', async (e) => {
+        const obj = state.schedules.find((x) => x.id === chk.dataset.schedChk);
+        if (!obj) return;
+        await apiFetch('api/schedule', { method: 'POST', body: JSON.stringify({ ...obj, done: e.target.checked }) });
+        await loadData();
+      }));
+      $$('[data-edit-sched]').forEach((el) => el.addEventListener('click', () => openSchedSheet(el.dataset.editSched)));
+    } else {
+      $$('[data-cancel-off]').forEach((btn) => btn.addEventListener('click', async () => {
+        try {
+          await apiFetch(`api/dayoff/${encodeURIComponent(btn.dataset.cancelOff)}`, { method: 'DELETE' });
+          await loadData(); toast('내 휴무를 취소했어요');
+        } catch (e) { toast(e.message); }
+      }));
+    }
+  }
+
+  function openSchedSheet(schedId) {
+    const existing = schedId ? state.schedules.find((x) => x.id === schedId) : null;
+    const item = existing || { id: '', date: new Date().toISOString().slice(0, 10), time: '10:00', type: 'work', staff: '전체', title: '', done: false };
+    const staffNames = ['전체', ...state.staff.map((s) => s.name)];
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '스케줄 수정' : '새 스케줄 등록'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="field"><label for="scTitle">일정 제목</label><input class="input" id="scTitle" value="${esc(item.title)}" placeholder="예: 연말 정산 미팅"></div>
+      <div class="grid-2">
+        <div class="field"><label for="scDate">날짜</label><input class="input" id="scDate" type="date" value="${esc(item.date)}"></div>
+        <div class="field"><label for="scTime">시간 (선택)</label><input class="input" id="scTime" type="time" value="${esc(item.time || '')}"></div>
+      </div>
+      <div class="grid-2">
+        <div class="field"><label for="scType">구분</label>
+          <select class="select" id="scType">
+            <option value="work" ${item.type === 'work' ? 'selected' : ''}>근무</option>
+            <option value="meeting" ${item.type === 'meeting' ? 'selected' : ''}>미팅</option>
+            <option value="booking" ${item.type === 'booking' ? 'selected' : ''}>예약·일정</option>
+            <option value="off" ${item.type === 'off' ? 'selected' : ''}>휴무</option>
+          </select>
+        </div>
+        <div class="field"><label for="scStaff">담당 직원</label>
+          <select class="select" id="scStaff">${staffNames.map((n) => `<option value="${esc(n)}" ${item.staff === n ? 'selected' : ''}>${esc(n)}</option>`).join('')}</select>
+        </div>
+      </div>
+      <div class="btn-row" style="margin-top:14px;">
+        ${existing ? `<button type="button" class="btn btn-danger" id="delSchedBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="saveSchedBtn" style="flex:1;">저장하기</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    if (existing) $('#delSchedBtn').addEventListener('click', async () => {
+      await apiFetch(`api/schedule/${encodeURIComponent(item.id)}`, { method: 'DELETE' });
+      closeSheet(); await loadData(); toast('스케줄을 삭제했어요');
+    });
+    $('#saveSchedBtn').addEventListener('click', async () => {
+      const title = $('#scTitle').value.trim();
+      if (!title) { toast('일정 제목을 입력해 주세요'); return; }
+      await apiFetch('api/schedule', {
+        method: 'POST',
+        body: JSON.stringify({ id: item.id, title, date: $('#scDate').value, time: $('#scTime').value, type: $('#scType').value, staff: $('#scStaff').value, done: item.done })
+      });
+      closeSheet(); await loadData(); toast('스케줄을 저장했어요');
+    });
+  }
+
+  function renderMeetings(mode) {
+    $('#meetCountLabel').textContent = `${state.meetings.length}건`;
+    $('#meetingList').innerHTML = state.meetings.length ? state.meetings.map((m) => {
+      const acts = Array.isArray(m.actions) ? m.actions : [];
+      const doneCnt = acts.filter((a) => a.done).length;
+      const actHtml = acts.map((a, idx) => `
+        <label class="action-item" style="cursor:${mode === 'owner' ? 'pointer' : 'default'};">
+          <input type="checkbox" class="chk" data-meet-act="${esc(m.id)}:${idx}" ${a.done ? 'checked' : ''} ${mode !== 'owner' ? 'disabled' : ''}>
+          <span class="${a.done ? 'done-text' : ''}">${esc(a.text)}</span>
+        </label>`).join('');
+      return `
+        <div class="card" style="padding:16px;">
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;${mode === 'owner' ? 'cursor:pointer;' : ''}" ${mode === 'owner' ? `data-edit-meet="${esc(m.id)}"` : ''}>
+            <div style="min-width:0;">
+              <div class="row-title">${esc(m.title)}</div>
+              <div class="row-sub">${esc(m.date)}${m.attendees ? ' · 참석: ' + esc(m.attendees) : ''}</div>
+            </div>
+            ${acts.length ? `<span class="badge ${doneCnt === acts.length ? 'badge-green' : 'badge-quiet'}">${doneCnt}/${acts.length}</span>` : ''}
+          </div>
+          ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-line;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
+          ${acts.length ? `<div class="row-inner" style="margin-top:10px;">${actHtml}</div>` : ''}
+        </div>`;
+    }).join('') : `<div class="empty">아직 작성된 회의록이 없습니다.</div>`;
+
+    if (mode === 'owner') {
+      $$('[data-edit-meet]').forEach((el) => el.addEventListener('click', () => openMeetSheet(el.dataset.editMeet)));
+      $$('[data-meet-act]').forEach((chk) => chk.addEventListener('change', async (e) => {
+        const [mid, idx] = chk.dataset.meetAct.split(':');
+        const obj = state.meetings.find((x) => x.id === mid);
+        if (!obj || !obj.actions[idx]) return;
+        obj.actions[idx].done = e.target.checked;
+        await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify(obj) });
+        await loadData();
+      }));
+    }
+  }
+
+  function openMeetSheet(meetId) {
+    const existing = meetId ? state.meetings.find((x) => x.id === meetId) : null;
+    const m = existing || { id: '', date: new Date().toISOString().slice(0, 10), title: '', attendees: '', notes: '', actions: [] };
+    openSheet(`
+      <div class="sheet-head">
+        <h3>${existing ? '회의록 수정' : '새 회의록 작성'}</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="field"><label for="mTitle">회의 제목</label><input class="input" id="mTitle" value="${esc(m.title)}" placeholder="예: 1월 운영 및 급여 정산 회의"></div>
+      <div class="grid-2">
+        <div class="field"><label for="mDate">날짜</label><input class="input" id="mDate" type="date" value="${esc(m.date)}"></div>
+        <div class="field"><label for="mAttendees">참석자</label><input class="input" id="mAttendees" value="${esc(m.attendees || '')}" placeholder="예: 전원"></div>
+      </div>
+      <div class="field"><label for="mNotes">논의 내용 · 결정 사항</label><textarea class="textarea" id="mNotes" placeholder="핵심 결정 사항을 적어 두세요.">${esc(m.notes || '')}</textarea></div>
+      <div class="field"><label for="mActions">할 일(액션 아이템) — 한 줄에 하나씩</label><textarea class="textarea" id="mActions" style="min-height:78px;" placeholder="예: 1월 당직표 확정">${esc((m.actions || []).map((a) => a.text).join('\n'))}</textarea></div>
+      <div class="btn-row" style="margin-top:14px;">
+        ${existing ? `<button type="button" class="btn btn-danger" id="delMeetBtn">삭제</button>` : ''}
+        <button type="button" class="btn btn-key" id="saveMeetBtn" style="flex:1;">저장하기</button>
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    if (existing) $('#delMeetBtn').addEventListener('click', async () => {
+      await apiFetch(`api/meeting/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
+      closeSheet(); await loadData(); toast('회의록을 삭제했어요');
+    });
+    $('#saveMeetBtn').addEventListener('click', async () => {
+      const title = $('#mTitle').value.trim();
+      if (!title) { toast('회의 제목을 입력해 주세요'); return; }
+      const oldMap = {};
+      (m.actions || []).forEach((a) => { oldMap[a.text] = a.done; });
+      const actions = $('#mActions').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: Boolean(oldMap[text]) }));
+      await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify({ id: m.id, title, date: $('#mDate').value, attendees: $('#mAttendees').value.trim(), notes: $('#mNotes').value.trim(), actions }) });
+      closeSheet(); await loadData(); toast('회의록을 저장했어요');
+    });
+  }
+
+  // ---- Global Events ----
+  $$('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $('#topAddBtn').addEventListener('click', () => {
+    if (currentTab === 'daily') openDailyCloseSheet(null);
+    else if (currentTab === 'schedule') {
+      if (schedSubMode === 'meet') openMeetSheet(null);
+      else if (schedSubMode === 'meetroom' || schedSubMode === 'suggest') openBoardPostSheet();
+      else openSchedSheet(null);
+    }
+    else openStaffSheet(null);
+  });
+  $('#previewToggleBtn').addEventListener('click', () => {
+    if (!state.staff.length) return;
+    openSheet(`
+      <div class="sheet-head">
+        <h3>직원 화면 미리보기</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <p class="muted-note" style="margin-bottom:12px;">선택한 직원이 실제로 앱에 들어왔을 때 보이는 <b>본인 전용 급여 화면</b>을 확인합니다.</p>
+      <div class="list">
+        ${state.staff.map((s) => `<div class="row-tap" data-pv-staff="${esc(s.id)}"><div class="row-left"><div class="row-title">${esc(s.name)} <span class="badge badge-quiet">${esc(s.role)}</span></div><div class="row-sub">코드 ${esc(s.claimCode || '')}</div></div><svg class="glyph" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg></div>`).join('')}
+      </div>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $$('[data-pv-staff]').forEach((el) => el.addEventListener('click', () => {
+      previewStaffId = el.dataset.pvStaff;
+      closeSheet();
+      renderAll();
+    }));
+  });
+  $('#exitPreviewBtn').addEventListener('click', () => { previewStaffId = null; renderAll(); });
+
+  $('#claimSubmitBtn').addEventListener('click', async () => {
+    const code = $('#claimCodeInput').value.trim();
+    const errEl = $('#claimErr');
+    errEl.style.display = 'none';
+    try {
+      await apiFetch('api/claim', { method: 'POST', body: JSON.stringify({ code }) });
+      await loadData();
+      toast('본인 계정이 연결됐어요!');
+    } catch (e) {
+      errEl.textContent = e.message;
+      errEl.style.display = 'block';
+    }
+  });
+
+  $('#prevMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, -1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#nextMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, 1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#dcPrevMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, -1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#dcNextMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, 1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#addDailyBtn').addEventListener('click', () => {
+    if (effectiveMode() === 'preview') { toast('미리보기 모드에서는 입력할 수 없어요'); return; }
+    openDailyCloseSheet();
+  });
+  $$('#dcBranchChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    dcBranch = ch.dataset.dcBranch;
+    renderDailyCloses(effectiveMode());
+  }));
+  $$('#schedModeChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    schedSubMode = ch.dataset.smode;
+    $$('#schedModeChips .chip').forEach((x) => x.classList.toggle('active', x === ch));
+    $('#schedSubView').style.display = schedSubMode === 'sched' ? 'block' : 'none';
+    $('#meetSubView').style.display = schedSubMode === 'meet' ? 'block' : 'none';
+    $('#boardSubView').style.display = (schedSubMode === 'meetroom' || schedSubMode === 'suggest') ? 'block' : 'none';
+    if (schedSubMode === 'meetroom' || schedSubMode === 'suggest') renderBoard(effectiveMode());
+    switchTab('schedule', false);
+  }));
+  $('#addBoardPostBtn').addEventListener('click', () => {
+    if (effectiveMode() === 'preview') { toast('미리보기 모드에서는 작성할 수 없어요'); return; }
+    openBoardPostSheet();
+  });
+  $('#pnlPrevMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, -1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#pnlNextMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, 1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#pbPrevMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, -1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $('#pbNextMonthBtn').addEventListener('click', () => { currentMonth = shiftMonth(currentMonth, 1); sessionStorage.setItem('hc_month', currentMonth); loadData(); });
+  $$('#pnlModeChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    pnlSubMode = ch.dataset.pmode;
+    $$('#pnlModeChips .chip').forEach((x) => x.classList.toggle('active', x === ch));
+    $('#pnlMainView').style.display = pnlSubMode === 'pnl' ? 'block' : 'none';
+    $('#paybackView').style.display = pnlSubMode === 'payback' ? 'block' : 'none';
+    if (pnlSubMode === 'payback') renderPaybacks();
+  }));
+  $$('#pbBranchChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    pbBranch = ch.dataset.pbBranch;
+    renderPaybacks();
+  }));
+  $('#addPaybackBtn').addEventListener('click', () => openPaybackSheet(null));
+  $('#copyPaybackBtn').addEventListener('click', () => {
+    const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const all = state.paybacks || [];
+    const list = pbBranch === 'ALL' ? all : all.filter((x) => x.branch === pbBranch);
+    const lines = [`[하나컴퍼니 ${currentMonth} 페이백 정리 - ${pbBranch === 'ALL' ? '전체' : pbBranch}]`];
+    branches.forEach((br) => {
+      if (pbBranch !== 'ALL' && br !== pbBranch) return;
+      const sub = list.filter((x) => x.branch === br);
+      const tot = sub.reduce((s, x) => s + (Number(x.amount) || 0), 0);
+      lines.push(`\n■ ${br} (${sub.length}건 · 합계 ${fmt(tot)}원)`);
+      sub.forEach((x) => lines.push(`- ${x.customer} | ${x.bankAccount} | ${fmt(x.amount)}원 | ${x.paid ? '지급완료' : '미지급'}`));
+    });
+    openCopySheet(`${currentMonth} 페이백 이체 목록`, lines.join('\n'));
+  });
+  $$('#pnlBranchChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    pnlBranch = ch.dataset.branch;
+    renderPnl();
+  }));
+  $('#copyPnlBtn').addEventListener('click', () => {
+    const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const dataMap = state.pnlBranches || {};
+    const lines = [`[하나컴퍼니 ${currentMonth} 매장별 손익 정산]`];
+    let sumR = 0, sumE = 0, sumN = 0;
+    branches.forEach((br) => {
+      const bc = calcBranchPnl(dataMap[br] || {});
+      sumR += bc.rev; sumE += bc.totalExp; sumN += bc.net;
+      lines.push(`- ${br}: 매출 ${fmt(bc.rev)} / 지출 -${fmt(bc.totalExp)} / 순수익 ${fmt(bc.net)}원 (${bc.margin}%)`);
+    });
+    const m = sumR > 0 ? Math.round((sumN / sumR) * 1000) / 10 : 0;
+    lines.push(`전체 합계: 매출 ${fmt(sumR)} / 지출 -${fmt(sumE)} / 순수익 ${fmt(sumN)}원 (${m}%)`);
+    openCopySheet(`${currentMonth} 매장별 손익 요약`, lines.join('\n'));
+  });
+
+  $('#copyPayrollBtn').addEventListener('click', () => {
+    let total = 0;
+    const lines = [`[하나컴퍼니 ${currentMonth} 급여 정산표]`];
+    state.staff.forEach((s) => {
+      const c = state.payroll[s.id] || { base: s.base, incentive: 0, bonus: 0, deduct: 0, net: s.base, paid: false };
+      total += c.net;
+      lines.push(`- ${s.name}(${s.role}): 실수령 ${fmt(c.net)}원 (기본 ${fmt(c.base)} / 인센+수당 ${fmt(c.incentive + c.bonus)} / 공제 -${fmt(c.deduct)}) [${c.paid ? '지급완료' : '지급전'}]`);
+    });
+    lines.push(`총 지급 예정액: ${fmt(total)}원`);
+    openCopySheet(`${currentMonth} 전체 급여 정산표`, lines.join('\n'));
+  });
+
+  $$('#schedFilters .chip').forEach((ch) => ch.addEventListener('click', () => {
+    schedFilter = ch.dataset.filter;
+    $$('#schedFilters .chip').forEach((x) => x.classList.toggle('active', x === ch));
+    renderSchedule(effectiveMode());
+  }));
+
+  $('#clearSampleBtn').addEventListener('click', async () => {
+    await apiFetch('api/admin/clear-samples', { method: 'POST' });
+    await loadData();
+    toast('예시 데이터를 비웠어요');
+  });
+  $('#restoreSampleBtn').addEventListener('click', async () => {
+    await apiFetch('api/admin/restore-samples', { method: 'POST' });
+    await loadData();
+    toast('예시 데이터를 다시 채웠어요');
+  });
+
+  function openImportSheet() {
+    openSheet(`
+      <div class="sheet-head">
+        <h3>JSON 데이터 가져오기</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <p class="muted-note" style="margin-bottom:10px;">직원·일마감·급여·손익 데이터를 JSON으로 한 번에 가져옵니다. 파일을 고르거나 아래에 붙여넣으세요.</p>
+      <div class="field"><label for="importFileInput">JSON 파일 선택</label><input class="input" id="importFileInput" type="file" accept=".json,application/json"></div>
+      <div class="field"><label for="importJsonBox">또는 JSON 붙여넣기</label><textarea class="textarea" id="importJsonBox" rows="8" placeholder='{"mode":"merge","staff":[...],"dailyCloses":[...]}'></textarea></div>
+      <p class="muted-note" style="margin-bottom:12px;">mode: <b>merge</b> (기존 유지·추가/갱신) 또는 <b>replace</b> (해당 항목 전체 교체)</p>
+      <button type="button" class="btn btn-key" id="runImportBtn" style="width:100%;">가져오기 실행</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#importFileInput').addEventListener('change', async (e) => {
+      const f = e.target.files && e.target.files[0];
+      if (!f) return;
+      try { $('#importJsonBox').value = await f.text(); toast('파일을 불러왔어요'); }
+      catch (err) { toast('파일을 읽지 못했습니다'); }
+    });
+    $('#runImportBtn').addEventListener('click', async () => {
+      let payload;
+      try { payload = JSON.parse($('#importJsonBox').value); }
+      catch (err) { toast('JSON 형식이 올바르지 않습니다'); return; }
+      try {
+        const r = await apiFetch('/api/admin/import-json', { method: 'POST', body: JSON.stringify(payload) });
+        const c = r.imported || {};
+        closeSheet();
+        await loadData();
+        toast(`가져오기 완료 · 직원 ${c.staff || 0} · 일마감 ${c.dailyCloses || 0}`);
+      } catch (e) { toast(e.message); }
+    });
+  }
+  $('#importJsonBtn').addEventListener('click', openImportSheet);
+
+  $$('.login-tab').forEach((b) => b.addEventListener('click', () => setLoginTab(b.dataset.loginTab)));
+  $('#staffLoginForm').addEventListener('submit', (e) => { e.preventDefault(); submitLogin('staff'); });
+  $('#ownerLoginForm').addEventListener('submit', (e) => { e.preventDefault(); submitLogin('owner'); });
+  $('#logoutBtn').addEventListener('click', logout);
+
+  document.addEventListener('visibilitychange', () => { if (!document.hidden && callerIsLoggedIn()) loadData(); });
+
+  async function bootstrap() {
+    try {
+      const res = await fetch('/api/auth/status');
+      const auth = await res.json().catch(() => ({}));
+      if (auth.authenticated) {
+        hideLoginOverlay();
+        $('#logoutBtn').style.display = 'inline-flex';
+        $('#loadingBox').style.display = 'block';
+        await loadData();
+      } else {
+        showLoginOverlay();
+        setLoginTab('staff');
+      }
+    } catch (e) {
+      showLoginOverlay();
+      setLoginTab('staff');
+    }
+  }
+  bootstrap();
+})();
+</script>
+<script>
+if ('serviceWorker' in navigator) {
+  window.addEventListener('load', () => {
+    navigator.serviceWorker.register('/sw.js').catch(() => {});
+  });
+}
+</script>
+</body>
+</html>
