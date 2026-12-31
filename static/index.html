@@ -518,7 +518,7 @@
       <div id="ownerPayrollWrap">
         <div class="section-head">
           <h2>직원별 급여 계산</h2>
-          <span>눌러서 매출·건수 입력</span>
+          <span>눌러서 정산 입력</span>
         </div>
         <div id="payrollList" class="list"></div>
         <div class="prompt-bar">
@@ -1692,7 +1692,7 @@
         const incDetail = s.incType === 'rate' ? `매출 ${fmt(c.sales)}원 × ${s.incRate}%`
           : s.incType === 'per_deal' ? `${c.deals}건 × ${fmt(s.incPerDeal)}원`
           : s.incType === 'combo' ? `매출 ${s.incRate}% + ${c.deals}건`
-          : '고정급';
+          : '인센티브 없음';
         return `
           <div class="row-tap" data-pay-staff="${esc(s.id)}">
             <div class="row-left">
@@ -1701,7 +1701,7 @@
                 <span class="badge ${c.paid ? 'badge-green' : 'badge-amber'}">${c.paid ? '지급완료' : '지급전'}</span>
               </div>
               <div class="row-sub" style="color:#E5C878;font-weight:600;margin-top:4px;">개인 판매 ${ps.count}건 · 개인매출 ${fmt(ps.finalSum)}원</div>
-              <div class="row-sub">${esc(s.role)} · 기본 ${fmt(c.base)}원 · 인센 ${fmt(c.incentive + c.bonus)}원 (${incDetail})</div>
+              <div class="row-sub">${esc(s.role)} · 성과보수 ${fmt((c.perfPay || 0) + (c.base || 0))}원 · 수당 ${fmt(c.bonus)}원</div>
             </div>
             <div class="row-right">
               <div class="row-amt">${fmt(c.net)}<small>원</small></div>
@@ -1872,7 +1872,7 @@
       const rule = s.incType === 'rate' ? `매출 ${s.incRate}%`
         : s.incType === 'per_deal' ? `건당 ${fmt(s.incPerDeal)}원`
         : s.incType === 'combo' ? `매출 ${s.incRate}% + 건당 ${fmt(s.incPerDeal)}원`
-        : '고정급';
+        : '인센티브 없음';
       return `
         <div class="card" style="padding:14px 16px;margin-bottom:6px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;cursor:pointer;" data-edit-staff="${esc(s.id)}">
@@ -1882,7 +1882,7 @@
                 <span class="badge badge-quiet">${esc(s.role)}</span>
                 <span class="badge ${s.isBound ? 'badge-green' : 'badge-amber'}">${s.isBound ? '계정 연결됨' : '미연결'}</span>
               </div>
-              <div class="row-sub">기본 ${fmt(s.base)}원 · ${rule} · 공제 ${s.taxRate || 0}%</div>
+              <div class="row-sub">성과보수 ${fmt(s.base)}원 · ${rule} · 공제 ${s.taxRate || 0}%</div>
             </div>
             <svg class="glyph" style="color:var(--quiet);" aria-hidden="true"><use href="#glyph-chevron-right"></use></svg>
           </div>
@@ -2602,7 +2602,7 @@
     state.staff.forEach((s) => {
       const c = state.payroll[s.id] || { base: s.base, incentive: 0, bonus: 0, deduct: 0, net: s.base, paid: false };
       total += c.net;
-      lines.push(`- ${s.name}(${s.role}): 실수령 ${fmt(c.net)}원 (기본 ${fmt(c.base)} / 인센+수당 ${fmt(c.incentive + c.bonus)} / 공제 -${fmt(c.deduct)}) [${c.paid ? '지급완료' : '지급전'}]`);
+      lines.push(`- ${s.name}(${s.role}): 실수령 ${fmt(c.net)}원 (성과보수 ${fmt((c.perfPay || 0) + (c.base || 0))} / 수당 ${fmt(c.bonus)} / 공제 -${fmt(c.deduct)}) [${c.paid ? '지급완료' : '지급전'}]`);
     });
     lines.push(`총 지급 예정액: ${fmt(total)}원`);
     openCopySheet(`${currentMonth} 전체 급여 정산표`, lines.join('\n'));
