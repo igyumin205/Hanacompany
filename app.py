@@ -655,6 +655,67 @@ def api_load():
         conn.close()
 
 
+def _get_manager_ids(conn):
+    row = conn.execute("SELECT v FROM meta WHERE k='manager_room_members'").fetchone()
+    if not row or not row["v"]:
+        return []
+    try:
+        arr = json.loads(row["v"])
+        return [str(x).strip() for x in arr if str(x).strip()] if isinstance(arr, list) else []
+    except Exception:
+        return []
+
+
+def _can_access_manager_room(conn, role, user_id):
+    if role == "owner":
+        return True
+    if role != "member" or not user_id:
+        return False
+    return str(user_id) in set(_get_manager_ids(conn))
+
+
+@app.get("/api/manager-room/members")
+def api_manager_members_get():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 점장방 초대 목록을 관리할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        staff_rows = conn.execute("SELECT id, name, role FROM staff ORDER BY sort_order ASC, id ASC").fetchall()
+        invited = set(_get_manager_ids(conn))
+        return jsonify(
+            ok=True,
+            members=[{"id": r["id"], "name": r["name"], "role": r["role"], "invited": r["id"] in invited} for r in staff_rows],
+            invitedIds=list(invited),
+        )
+    finally:
+        conn.close()
+
+
+@app.post("/api/manager-room/members")
+def api_manager_members_set():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 점장방 초대 권한을 변경할 수 있습니다."), 403
+    init_db()
+    d = request.get_json(silent=True) or {}
+    ids = d.get("staffIds", [])
+    if not isinstance(ids, list):
+        return jsonify(ok=False, error="잘못된 요청입니다."), 400
+    clean = sorted({str(x).strip() for x in ids if str(x).strip()})
+    conn = get_conn()
+    try:
+        valid = {r["id"] for r in conn.execute("SELECT id FROM staff").fetchall()}
+        final_ids = [x for x in clean if x in valid]
+        conn.execute(
+            "INSERT OR REPLACE INTO meta (k, v) VALUES ('manager_room_members', ?)",
+            (json.dumps(final_ids, ensure_ascii=False),),
+        )
+        conn.commit()
+        return jsonify(ok=True, invitedIds=final_ids)
+    finally:
+        conn.close()
+
+
 @app.get("/api/me")
 def api_me():
     init_db()
@@ -862,6 +923,8 @@ def api_me():
                 schedules=scheds,
                 promotions=promos,
                 meetings=meets,
+                canAccessManagerRoom=True,
+                managerRoomMembers=_get_manager_ids(conn),
                 todayAttendance=all_today_att,
                 recentAttendance=recent_att,
             )
@@ -886,9 +949,15 @@ def api_me():
             "SELECT * FROM daily_closes WHERE month=? AND (created_by=? OR seller=?) ORDER BY date DESC, id DESC LIMIT 100",
             (month, user_id, me_row["name"]),
         ).fetchall()
-        post_rows = conn.execute(
-            "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
-        ).fetchall()
+        can_mgr = _can_access_manager_room(conn, role, user_id)
+        if can_mgr:
+            post_rows = conn.execute(
+                "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
+            ).fetchall()
+        else:
+            post_rows = conn.execute(
+                "SELECT * FROM posts WHERE channel != 'manager' ORDER BY created_at DESC, id DESC LIMIT 120"
+            ).fetchall()
         cmt_rows = conn.execute(
             "SELECT * FROM post_comments ORDER BY created_at ASC, id ASC"
         ).fetchall()
@@ -931,6 +1000,7 @@ def api_me():
             schedules=shared_scheds,
             promotions=promos,
             meetings=meets,
+            canAccessManagerRoom=can_mgr,
             myTodayAttendance=my_att_today,
             myRecentAttendance=my_recent_att,
             teamTodayAttendance=[
@@ -1520,14 +1590,21 @@ def api_posts_list():
     ch = str(request.args.get("channel", "")).strip()
     conn = get_conn()
     try:
-        if ch in ("meeting", "suggestion"):
+        can_mgr = _can_access_manager_room(conn, role, user_id)
+        if ch == "manager" and not can_mgr:
+            return jsonify(ok=False, error="초대된 점장만 열람할 수 있습니다."), 403
+        if ch in ("meeting", "suggestion", "manager"):
             rows = conn.execute(
                 "SELECT * FROM posts WHERE channel=? ORDER BY created_at ASC, id ASC LIMIT 200",
                 (ch,),
             ).fetchall()
-        else:
+        elif can_mgr:
             rows = conn.execute(
                 "SELECT * FROM posts ORDER BY created_at ASC, id ASC LIMIT 300"
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM posts WHERE channel != 'manager' ORDER BY created_at ASC, id ASC LIMIT 300"
             ).fetchall()
         out = [
             {
@@ -1562,7 +1639,7 @@ def api_post_create():
     image_data = str(d.get("imageData", "")).strip()
     if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_000_000):
         return jsonify(ok=False, error="사진 용량이 너무 큽니다. 다시 선택해 주세요."), 400
-    if channel not in ("meeting", "suggestion"):
+    if channel not in ("meeting", "suggestion", "manager"):
         return jsonify(ok=False, error="채널을 확인해 주세요."), 400
     if not title and not body and not image_data:
         return jsonify(ok=False, error="메시지나 사진을 입력해 주세요."), 400
@@ -1572,6 +1649,8 @@ def api_post_create():
         body = title
     conn = get_conn()
     try:
+        if channel == "manager" and not _can_access_manager_room(conn, role, user_id):
+            return jsonify(ok=False, error="초대된 점장만 메시지를 보낼 수 있습니다."), 403
         if role == "owner":
             author_name = "대표"
         else:

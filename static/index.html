@@ -65,7 +65,7 @@
     word-break: keep-all;
     overflow-wrap: break-word;
     -webkit-tap-highlight-color: transparent;
-    padding-bottom: calc(134px + env(safe-area-inset-bottom));
+    padding-bottom: calc(182px + env(safe-area-inset-bottom));
   }
   .glyph {
     width: 20px; height: 20px; flex-shrink: 0;
@@ -545,6 +545,7 @@
           <button type="button" class="chip" data-ch="suggestion" style="min-height:32px;padding:0 12px;font-size:12.5px;">🤫 건의방</button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
+          <button type="button" class="btn btn-sm btn-key" id="manageMgrRoomBtn" style="display:none;min-height:30px;padding:0 10px;font-size:11.5px;white-space:nowrap;">👥 초대 관리</button>
           <label id="chatAnonWrap" style="display:none;align-items:center;gap:4px;font-size:11.5px;color:#E5C878;font-weight:700;cursor:pointer;">
             <input type="checkbox" id="chatAnonChk" style="accent-color:#E5C878;"> 익명
           </label>
@@ -553,7 +554,11 @@
           </span>
         </div>
       </div>
-      <div id="chatFeed" style="height:calc(100dvh - 345px);min-height:260px;max-height:520px;overflow-y:auto;padding:12px 10px 16px;border-radius:16px;background:linear-gradient(180deg,#0E1014,#13151B);border:1px solid rgba(229,200,120,0.18);display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch;"></div>
+      <div id="mgrRoomBanner" style="display:none;margin-bottom:8px;padding:9px 12px;border-radius:12px;background:rgba(229,200,120,0.10);border:1px solid rgba(229,200,120,0.34);font-size:12px;color:#E5C878;font-weight:700;align-items:center;justify-content:space-between;gap:8px;">
+        <span>👑 점장방 · 대표가 초대한 인원만 열람 가능</span>
+        <span id="mgrCountLabel" style="font-size:11px;color:var(--text);"></span>
+      </div>
+      <div id="chatFeed" style="height:calc(100dvh - 405px);min-height:240px;max-height:490px;overflow-y:auto;padding:12px 10px 16px;border-radius:16px;background:linear-gradient(180deg,#0E1014,#13151B);border:1px solid rgba(229,200,120,0.18);display:flex;flex-direction:column;gap:8px;-webkit-overflow-scrolling:touch;"></div>
       <div id="chatImgPreviewWrap" style="display:none;align-items:center;gap:8px;margin-top:8px;padding:6px 10px;border-radius:12px;background:#1A1C22;border:1px solid rgba(229,200,120,0.28);">
         <img id="chatImgPreview" src="" alt="미리보기" style="width:44px;height:44px;object-fit:cover;border-radius:8px;">
         <span style="font-size:12px;color:var(--quiet);flex:1;">사진 첨부됨</span>
@@ -818,6 +823,10 @@
       <span aria-hidden="true" style="font-size:18px;line-height:1.1;">💬</span>
       <span>활동방</span>
     </button>
+    <button type="button" class="tab-btn" id="navManagerBtn" data-tab="manager" style="display:none;">
+      <span aria-hidden="true" style="font-size:18px;line-height:1.1;">👑</span>
+      <span>점장방</span>
+    </button>
   </div>
 </nav>
 
@@ -1059,13 +1068,18 @@
     $('#topAddBtn').style.display = mode === 'owner' ? 'inline-flex' : 'none';
     $('#navStaffBtn').style.display = mode === 'owner' ? 'flex' : 'none';
     $('#navPnlBtn').style.display = mode === 'owner' ? 'flex' : 'none';
+    const canMgr = mode === 'owner' || !!state.canAccessManagerRoom;
+    $('#navManagerBtn').style.display = canMgr ? 'flex' : 'none';
     $('#tabbarInner').classList.toggle('member-tabs', mode !== 'owner');
-    $('#tabbarInner').style.gridTemplateColumns = mode === 'owner' ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))';
+    $('#tabbarInner').style.gridTemplateColumns = mode === 'owner'
+      ? 'repeat(3, minmax(0, 1fr))'
+      : (canMgr ? 'repeat(4, minmax(0, 1fr))' : 'repeat(3, minmax(0, 1fr))');
     $('#navDailyBtn').style.display = 'flex';
     $('#navPayrollLabel').textContent = mode === 'owner' ? '급여' : '내 급여';
     $('#headerTitle').textContent = mode === 'owner' ? '하나컴퍼니 관리' : '하나컴퍼니';
 
     if (mode !== 'owner' && (currentTab === 'staff' || currentTab === 'pnl')) currentTab = 'payroll';
+    if (!canMgr && currentTab === 'manager') currentTab = 'chat';
     switchTab(currentTab, false);
     renderPayroll(mode);
     renderDailyCloses(mode);
@@ -1077,24 +1091,32 @@
     renderSchedule(mode);
     renderPromotions(mode);
     renderMeetings(mode);
-    if (currentTab === 'chat') renderChat(mode, false);
+    if (currentTab === 'chat' || currentTab === 'manager') renderChat(mode, false);
   }
 
   function switchTab(tab, persist = true) {
     currentTab = tab;
     if (persist) sessionStorage.setItem('hc_tab', tab);
     $$('.tab-btn').forEach((b) => b.classList.toggle('active', b.dataset.tab === tab));
-    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === 'panel-' + tab));
-    const labels = { payroll: '직원 추가', staff: '직원 추가', schedule: '휴무·일정', promo: '프로모션', meet: '회의록 작성', daily: '개통 입력', pnl: '직원 추가', chat: '글쓰기' };
+    const panelId = (tab === 'manager') ? 'panel-chat' : ('panel-' + tab);
+    $$('.tab-panel').forEach((p) => p.classList.toggle('active', p.id === panelId));
+    const labels = { payroll: '직원 추가', staff: '직원 추가', schedule: '휴무·일정', promo: '프로모션', meet: '회의록 작성', daily: '개통 입력', pnl: '직원 추가', chat: '글쓰기', manager: '점장방' };
     $('#topAddLabel').textContent = labels[tab] || '추가';
-    $('#topAddBtn').style.display = (tab === 'daily' || tab === 'meet' || (effectiveMode() === 'owner' && tab !== 'pnl' && tab !== 'chat' && tab !== 'promo')) ? 'inline-flex' : 'none';
+    $('#topAddBtn').style.display = (tab === 'daily' || tab === 'meet' || (effectiveMode() === 'owner' && tab !== 'pnl' && tab !== 'chat' && tab !== 'promo' && tab !== 'manager')) ? 'inline-flex' : 'none';
     if (tab === 'promo') {
       renderPromotions(effectiveMode());
     }
     if (tab === 'meet') {
       renderMeetings(effectiveMode());
     }
-    if (tab === 'chat') {
+    if (tab === 'manager') {
+      chatChannel = 'manager';
+      lastChatSig = '';
+      renderChat(effectiveMode(), true);
+      startChatPolling();
+    } else if (tab === 'chat') {
+      if (chatChannel === 'manager') chatChannel = 'meeting';
+      lastChatSig = '';
       renderChat(effectiveMode(), true);
       startChatPolling();
     } else {
@@ -1116,7 +1138,7 @@
     if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; }
   }
   async function pollChatOnce() {
-    if (currentTab !== 'chat' || document.hidden) return;
+    if ((currentTab !== 'chat' && currentTab !== 'manager') || document.hidden) return;
     try {
       const res = await fetch(`api/posts?channel=${encodeURIComponent(chatChannel)}`, { credentials: 'same-origin' });
       if (!res.ok) return;
@@ -1135,8 +1157,19 @@
     const feed = $('#chatFeed');
     if (!feed) return;
     const isSuggest = chatChannel === 'suggestion';
+    const isMgr = chatChannel === 'manager';
     const anonWrap = $('#chatAnonWrap');
     if (anonWrap) anonWrap.style.display = isSuggest ? 'inline-flex' : 'none';
+    const chipsWrap = $('#chatChannelChips');
+    if (chipsWrap) chipsWrap.style.display = isMgr ? 'none' : 'flex';
+    const mgrBanner = $('#mgrRoomBanner');
+    if (mgrBanner) {
+      mgrBanner.style.display = isMgr ? 'flex' : 'none';
+      const cnt = (state.managerRoomMembers || []).length;
+      if ($('#mgrCountLabel')) $('#mgrCountLabel').textContent = mode === 'owner' ? `초대 ${cnt}명` : '';
+    }
+    const mgrBtn = $('#manageMgrRoomBtn');
+    if (mgrBtn) mgrBtn.style.display = (isMgr && mode === 'owner') ? 'inline-flex' : 'none';
     $$('#chatChannelChips .chip').forEach((c) => c.classList.toggle('active', c.dataset.ch === chatChannel));
     const list = (state.posts || [])
       .filter((p) => p.channel === chatChannel)
@@ -2957,6 +2990,39 @@
     $('#boardSubView').style.display = 'none';
     switchTab('schedule', false);
   }));
+  async function openManagerInviteSheet() {
+    try {
+      const data = await apiFetch('api/manager-room/members', { method: 'GET' });
+      const members = data.members || [];
+      openSheet(`
+        <div class="sheet-head"><h3>👑 점장방 초대 관리</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+        <p class="muted-note" style="margin-bottom:10px;">체크한 직원만 하단 바에 <b>👑 점장방</b>이 보이고 입장·열람할 수 있습니다. 체크 해제 시 즉시 차단됩니다.</p>
+        <div style="display:flex;flex-direction:column;gap:7px;max-height:52vh;overflow-y:auto;margin-bottom:14px;">
+          ${members.map((m) => `
+            <label style="display:flex;align-items:center;justify-content:space-between;padding:10px 12px;border-radius:11px;background:var(--fill);border:1px solid ${m.invited ? 'rgba(229,200,120,0.45)' : 'rgba(255,255,255,0.06)'};cursor:pointer;">
+              <div style="display:flex;align-items:center;gap:9px;">
+                <input type="checkbox" class="mgr-chk" value="${esc(m.id)}" ${m.invited ? 'checked' : ''} style="width:18px;height:18px;accent-color:#E5C878;">
+                <span style="font-size:14px;font-weight:700;">${esc(m.name)}</span>
+              </div>
+              <span style="font-size:11.5px;color:var(--quiet);">${esc(m.role || '직원')}</span>
+            </label>`).join('')}
+        </div>
+        <button type="button" class="btn btn-key" id="saveMgrInvBtn" style="width:100%;">초대 권한 저장</button>
+      `);
+      $('#closeSheetBtn').addEventListener('click', closeSheet);
+      $('#saveMgrInvBtn').addEventListener('click', async () => {
+        const ids = $$('.mgr-chk').filter((c) => c.checked).map((c) => c.value);
+        try {
+          const saved = await apiFetch('api/manager-room/members', { method: 'POST', body: JSON.stringify({ staffIds: ids }) });
+          state.managerRoomMembers = saved.invitedIds || ids;
+          closeSheet();
+          renderChat(effectiveMode(), false);
+          toast(`점장방 초대 ${state.managerRoomMembers.length}명 저장 완료`);
+        } catch (e) { toast(e.message); }
+      });
+    } catch (e) { toast(e.message); }
+  }
+  $('#manageMgrRoomBtn')?.addEventListener('click', openManagerInviteSheet);
   $$('#chatChannelChips .chip').forEach((ch) => ch.addEventListener('click', () => {
     chatChannel = ch.dataset.ch;
     lastChatSig = '';
