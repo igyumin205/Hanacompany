@@ -220,6 +220,10 @@ def init_db():
         post_cols = [r[1] for r in conn.execute("PRAGMA table_info(posts)").fetchall()]
         if post_cols and "image_data" not in post_cols:
             conn.execute("ALTER TABLE posts ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
+        # Safe migration for DBs created before meetings.image_data (회의록 사진 첨부) existed
+        meet_cols = [r[1] for r in conn.execute("PRAGMA table_info(meetings)").fetchall()]
+        if meet_cols and "image_data" not in meet_cols:
+            conn.execute("ALTER TABLE meetings ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -474,6 +478,7 @@ def meet_to_dict(r):
         "attendees": r["attendees"],
         "notes": r["notes"],
         "actions": actions,
+        "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
     }
 
 
@@ -1019,14 +1024,18 @@ def api_meeting_save():
         for a in actions
         if isinstance(a, dict) and str(a.get("text", "")).strip()
     ]
+    image_data = str(d.get("imageData", "")).strip()
+    if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_500_000):
+        return jsonify(ok=False, error="사진은 2MB 이하 이미지 파일만 올릴 수 있습니다."), 400
     conn = get_conn()
     try:
         conn.execute(
-            """INSERT INTO meetings (id, date, title, attendees, notes, actions_json)
-               VALUES (?, ?, ?, ?, ?, ?)
+            """INSERT INTO meetings (id, date, title, attendees, notes, actions_json, image_data)
+               VALUES (?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  date=excluded.date, title=excluded.title, attendees=excluded.attendees,
-                 notes=excluded.notes, actions_json=excluded.actions_json""",
+                 notes=excluded.notes, actions_json=excluded.actions_json,
+                 image_data=excluded.image_data""",
             (
                 mid,
                 str(d.get("date", "2026-12-31")).strip(),
@@ -1034,6 +1043,7 @@ def api_meeting_save():
                 str(d.get("attendees", "")).strip(),
                 str(d.get("notes", "")).strip(),
                 json.dumps(clean_actions, ensure_ascii=False),
+                image_data,
             ),
         )
         conn.commit()

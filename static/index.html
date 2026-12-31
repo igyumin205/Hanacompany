@@ -2206,9 +2206,21 @@
             ${acts.length ? `<span class="badge ${doneCnt === acts.length ? 'badge-green' : 'badge-quiet'}">${doneCnt}/${acts.length}</span>` : ''}
           </div>
           ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-line;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
+          ${m.imageData ? `<img src="${esc(m.imageData)}" alt="회의록 사진" data-view-photo="${esc(m.id)}" style="display:block;width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-top:10px;cursor:pointer;border:1px solid rgba(255,255,255,0.10);">` : ''}
           ${acts.length ? `<div class="row-inner" style="margin-top:10px;">${actHtml}</div>` : ''}
         </div>`;
     }).join('') : `<div class="empty">아직 작성된 회의록이 없습니다.</div>`;
+
+    $$('[data-view-photo]').forEach((img) => img.addEventListener('click', (e) => {
+      e.stopPropagation();
+      const obj = state.meetings.find((x) => x.id === img.dataset.viewPhoto);
+      if (!obj || !obj.imageData) return;
+      openSheet(`
+        <div class="sheet-head"><h3>${esc(obj.title)} · 사진</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+        <img src="${esc(obj.imageData)}" alt="회의록 사진" style="width:100%;border-radius:12px;display:block;">
+      `);
+      $('#closeSheetBtn').addEventListener('click', closeSheet);
+    }));
 
     if (mode === 'owner') {
       $$('[data-edit-meet]').forEach((el) => el.addEventListener('click', () => openMeetSheet(el.dataset.editMeet)));
@@ -2238,11 +2250,40 @@
       </div>
       <div class="field"><label for="mNotes">논의 내용 · 결정 사항</label><textarea class="textarea" id="mNotes" placeholder="핵심 결정 사항을 적어 두세요.">${esc(m.notes || '')}</textarea></div>
       <div class="field"><label for="mActions">할 일(액션 아이템) — 한 줄에 하나씩</label><textarea class="textarea" id="mActions" style="min-height:78px;" placeholder="예: 1월 당직표 확정">${esc((m.actions || []).map((a) => a.text).join('\n'))}</textarea></div>
+      <div class="field">
+        <label for="mPhotoInput">회의 사진 첨부 (선택)</label>
+        <input class="input" id="mPhotoInput" type="file" accept="image/*" style="padding:10px;">
+        <div id="mPhotoPreview" style="margin-top:8px;">${m.imageData ? `<img src="${esc(m.imageData)}" alt="첨부 미리보기" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;display:block;"><button type="button" class="btn btn-sm" id="mPhotoClear" style="margin-top:6px;width:100%;">사진 삭제</button>` : ''}</div>
+      </div>
       <div class="btn-row" style="margin-top:14px;">
         ${existing ? `<button type="button" class="btn btn-danger" id="delMeetBtn">삭제</button>` : ''}
         <button type="button" class="btn btn-key" id="saveMeetBtn" style="flex:1;">저장하기</button>
       </div>
     `);
+    let meetImgData = m.imageData || '';
+    const bindClear = () => $('#mPhotoClear')?.addEventListener('click', () => { meetImgData = ''; $('#mPhotoPreview').innerHTML = ''; $('#mPhotoInput').value = ''; });
+    bindClear();
+    $('#mPhotoInput').addEventListener('change', (ev) => {
+      const f = ev.target.files && ev.target.files[0];
+      if (!f) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxW = 960;
+          const scale = img.width > maxW ? maxW / img.width : 1;
+          const cv = document.createElement('canvas');
+          cv.width = Math.round(img.width * scale);
+          cv.height = Math.round(img.height * scale);
+          cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
+          meetImgData = cv.toDataURL('image/jpeg', 0.78);
+          $('#mPhotoPreview').innerHTML = `<img src="${esc(meetImgData)}" alt="첨부 미리보기" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;display:block;"><button type="button" class="btn btn-sm" id="mPhotoClear" style="margin-top:6px;width:100%;">사진 삭제</button>`;
+          bindClear();
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(f);
+    });
     $('#closeSheetBtn').addEventListener('click', closeSheet);
     if (existing) $('#delMeetBtn').addEventListener('click', async () => {
       await apiFetch(`api/meeting/${encodeURIComponent(m.id)}`, { method: 'DELETE' });
@@ -2254,7 +2295,7 @@
       const oldMap = {};
       (m.actions || []).forEach((a) => { oldMap[a.text] = a.done; });
       const actions = $('#mActions').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: Boolean(oldMap[text]) }));
-      await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify({ id: m.id, title, date: $('#mDate').value, attendees: $('#mAttendees').value.trim(), notes: $('#mNotes').value.trim(), actions }) });
+      await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify({ id: m.id, title, date: $('#mDate').value, attendees: $('#mAttendees').value.trim(), notes: $('#mNotes').value.trim(), actions, imageData: meetImgData }) });
       closeSheet(); await loadData(); toast('회의록을 저장했어요');
     });
   }
