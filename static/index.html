@@ -1345,16 +1345,17 @@
       </div>
       <div class="grid-2">
         <div class="field"><label for="dcAddon">부가서비스 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcAddon" type="text" inputmode="text" value="${d.addon}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcAddon" style="min-width:44px;padding:0;background:var(--fill);color:#E5C878;font-weight:700;">±</button></div></div>
+        <div class="field"><label for="dcAddonMemo">부가서비스 메모</label><input class="input" id="dcAddonMemo" type="text" value="${esc(d.addonMemo || '')}" placeholder="예: 우주패스·보험 등"></div>
+      </div>
+      <div class="grid-2">
         <div class="field"><label for="dcCash">현금 (원)</label><input class="input" id="dcCash" type="text" inputmode="text" value="${d.cash}"></div>
-      </div>
-      <div class="grid-2">
         <div class="field"><label for="dcUsed">중고폰 (원)</label><input class="input" id="dcUsed" type="text" inputmode="text" value="${d.usedPhone}"></div>
-        <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="text" inputmode="text" value="${d.grade}"></div>
       </div>
       <div class="grid-2">
+        <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="text" inputmode="text" value="${d.grade}"></div>
         <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}"></div>
-        <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
       </div>
+      <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
       <div class="grid-2">
         <div class="field"><label for="dcExtraSub">추가지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcExtraSub" type="text" inputmode="text" value="${d.extraSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcExtraSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
         <div class="field"><label for="dcDealerSub">유통망지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcDealerSub" type="text" inputmode="text" value="${d.dealerSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcDealerSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
@@ -1385,6 +1386,7 @@
       extra: Number(String($('#dcExtra').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       free: Number(String($('#dcFree').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       addon: Number(String($('#dcAddon').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      addonMemo: $('#dcAddonMemo').value.trim(),
       cash: Number(String($('#dcCash').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       usedPhone: Number(String($('#dcUsed').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       grade: Number(String($('#dcGrade').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
