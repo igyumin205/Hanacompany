@@ -193,6 +193,7 @@ def init_db():
                 title TEXT NOT NULL,
                 body TEXT NOT NULL DEFAULT '',
                 status TEXT NOT NULL DEFAULT 'open',
+                image_data TEXT NOT NULL DEFAULT '',
                 created_at TEXT NOT NULL
             );
             CREATE TABLE IF NOT EXISTS paybacks (
@@ -215,6 +216,10 @@ def init_db():
             conn.execute("ALTER TABLE pnl_branch ADD COLUMN tax INTEGER NOT NULL DEFAULT 0")
         if pnl_cols and "payback" not in pnl_cols:
             conn.execute("ALTER TABLE pnl_branch ADD COLUMN payback INTEGER NOT NULL DEFAULT 0")
+        # Safe migration for DBs created before posts.image_data (활동방 사진 첨부) existed
+        post_cols = [r[1] for r in conn.execute("PRAGMA table_info(posts)").fetchall()]
+        if post_cols and "image_data" not in post_cols:
+            conn.execute("ALTER TABLE posts ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -345,9 +350,9 @@ def calc_daily_close(d):
     quick_fee = int(d.get("quickFee", 0) or 0)
     next_pay = int(d.get("nextPay", 0) or 0)
     gross = usim + rb + extra + free + addon
-    # Match Excel: positive gross -> 85% after tax; negative stays as-is
+    # Exact Excel match: positive gross -> 85% after tax; negative refund/clawback stays 100% verbatim
     after_tax = round(gross * 0.85) if gross > 0 else gross
-    final_sum = after_tax + cash + used_phone + grade + quick_fee + next_pay
+    final_sum = after_tax + cash + used_phone - grade - next_pay
     return usim, rb, extra, free, addon, cash, used_phone, grade, quick_fee, next_pay, gross, after_tax, final_sum
 
 
@@ -692,6 +697,7 @@ def api_me():
                     "title": r["title"],
                     "body": r["body"],
                     "status": r["status"],
+                    "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
                     "createdAt": r["created_at"],
                 }
                 for r in post_rows
@@ -768,6 +774,7 @@ def api_me():
                 "title": r["title"],
                 "body": r["body"],
                 "status": r["status"],
+                "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
                 "createdAt": r["created_at"],
             }
             for r in post_rows
@@ -1227,6 +1234,37 @@ def api_daily_close_save():
                 user_id,
             ),
         )
+        # Auto-sync 익월대납 (nextPay) into owner's paybacks table so it's tracked & summed automatically
+        pb_id = "pb_dc_" + dcid
+        dc_bank = str(d.get("bankAccount", "")).strip()
+        if next_pay != 0:
+            pb_amt = abs(next_pay)
+            pb_memo = ("일마감 익월대납 자동연동" + (f" ({str(d.get('memo', '')).strip()})" if str(d.get("memo", "")).strip() else ""))
+            existing_pb = conn.execute("SELECT bank_account, paid FROM paybacks WHERE id=?", (pb_id,)).fetchone()
+            final_bank = dc_bank or (existing_pb["bank_account"] if existing_pb else "")
+            conn.execute(
+                """INSERT INTO paybacks (id, month, date, branch, customer, bank_account, amount, seller, paid, memo)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     month=excluded.month, date=excluded.date, branch=excluded.branch,
+                     customer=excluded.customer, bank_account=excluded.bank_account,
+                     amount=excluded.amount, seller=excluded.seller, memo=excluded.memo""",
+                (
+                    pb_id,
+                    month,
+                    date_str,
+                    branch,
+                    str(d.get("customer", "")).strip(),
+                    final_bank,
+                    pb_amt,
+                    seller,
+                    0,
+                    pb_memo,
+                ),
+            )
+        else:
+            # Remove auto-synced row only if user cleared nextPay to 0
+            conn.execute("DELETE FROM paybacks WHERE id=?", (pb_id,))
         conn.commit()
         return jsonify(ok=True, id=dcid, gross=gross, afterTax=after_tax, finalSum=final_sum)
     finally:
@@ -1246,6 +1284,7 @@ def api_daily_close_delete(dcid):
             if not row or not me or (row["created_by"] != user_id and row["seller"] != me["name"]):
                 return jsonify(ok=False, error="본인이 입력한 일마감 건만 삭제할 수 있습니다."), 403
         conn.execute("DELETE FROM daily_closes WHERE id=?", (dcid,))
+        conn.execute("DELETE FROM paybacks WHERE id=?", ("pb_dc_" + dcid,))
         conn.commit()
         return jsonify(ok=True)
     finally:
@@ -1262,6 +1301,9 @@ def api_post_create():
     title = str(d.get("title", "")).strip()
     body = str(d.get("body", "")).strip()
     is_anon = 1 if (channel == "suggestion" and d.get("isAnon")) else 0
+    image_data = str(d.get("imageData", "")).strip()
+    if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_000_000):
+        return jsonify(ok=False, error="사진 용량이 너무 큽니다. 다시 선택해 주세요."), 400
     if channel not in ("meeting", "suggestion"):
         return jsonify(ok=False, error="채널을 확인해 주세요."), 400
     if not title:
@@ -1278,9 +1320,9 @@ def api_post_create():
         pid = "ps_" + secrets.token_hex(4)
         ts = now_kst().strftime("%Y-%m-%d %H:%M")
         conn.execute(
-            """INSERT INTO posts (id, channel, author_name, author_user, is_anon, title, body, status, created_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?)""",
-            (pid, channel, author_name, user_id, is_anon, title, body, ts),
+            """INSERT INTO posts (id, channel, author_name, author_user, is_anon, title, body, status, image_data, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)""",
+            (pid, channel, author_name, user_id, is_anon, title, body, image_data, ts),
         )
         conn.commit()
         return jsonify(ok=True, id=pid)
@@ -1321,6 +1363,76 @@ def api_post_delete(pid):
         conn.execute("DELETE FROM posts WHERE id=?", (pid,))
         conn.commit()
         return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/recalc-daily-close")
+def api_recalc_daily_close():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 실행할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM daily_closes").fetchall()
+        cnt = 0
+        sum_g = 0
+        sum_t = 0
+        sum_f = 0
+        for r in rows:
+            gross = r["usim"] + r["rb"] + r["extra"] + r["free"] + r["addon"]
+            after_tax = round(gross * 0.85) if gross > 0 else gross
+            final_sum = after_tax + r["cash"] + r["used_phone"] - r["grade"] - r["next_pay"]
+            conn.execute(
+                "UPDATE daily_closes SET gross=?, after_tax=?, final_sum=? WHERE id=?",
+                (gross, after_tax, final_sum, r["id"]),
+            )
+            cnt += 1
+            sum_g += gross
+            sum_t += after_tax
+            sum_f += final_sum
+        conn.commit()
+        return jsonify(ok=True, count=cnt, gross=sum_g, afterTax=sum_t, finalSum=sum_f)
+    finally:
+        conn.close()
+
+
+@app.post("/api/admin/sync-nextpay")
+def api_sync_nextpay():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 실행할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        rows = conn.execute("SELECT * FROM daily_closes WHERE next_pay != 0").fetchall()
+        synced = 0
+        for r in rows:
+            pb_id = "pb_dc_" + r["id"]
+            existing_pb = conn.execute("SELECT bank_account, paid FROM paybacks WHERE id=?", (pb_id,)).fetchone()
+            pb_memo = "일마감 익월대납 자동연동" + (f" ({r['memo']})" if r["memo"] else "")
+            conn.execute(
+                """INSERT INTO paybacks (id, month, date, branch, customer, bank_account, amount, seller, paid, memo)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                   ON CONFLICT(id) DO UPDATE SET
+                     month=excluded.month, date=excluded.date, branch=excluded.branch,
+                     customer=excluded.customer, amount=excluded.amount, seller=excluded.seller,
+                     memo=excluded.memo""",
+                (
+                    pb_id,
+                    r["month"],
+                    r["date"],
+                    r["branch"],
+                    r["customer"],
+                    existing_pb["bank_account"] if existing_pb else "",
+                    abs(r["next_pay"]),
+                    r["seller"],
+                    existing_pb["paid"] if existing_pb else 0,
+                    pb_memo,
+                ),
+            )
+            synced += 1
+        conn.commit()
+        return jsonify(ok=True, synced=synced)
     finally:
         conn.close()
 

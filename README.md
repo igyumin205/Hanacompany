@@ -1,6 +1,6 @@
 # 하나컴퍼니 관리 — 독립 웹앱 (PWA)
 
-본점 · 와동2호점 · 도일점 · 선부점 4개 매장의 **급여 · 일마감 · 손익(세금·페이백지출 포함) · 페이백 정리 · 출퇴근 · 스케줄 · 회의록 · 회의방/건의방**을 관리하는 독립 웹앱입니다.
+본점 · 와동2호점 · 도일점 · 선부점 4개 매장의 **급여 · 일마감 · 손익(세금·페이백지출 포함) · 페이백 정리 · 매장오픈/매장마감 · 스케줄 · 회의록 · 활동방/건의방(사진 첨부)**을 관리하는 독립 웹앱입니다.
 Pickle 앱 없이도 폰 홈 화면에 설치해 직원들이 각자 6자리 코드로 로그인해 쓸 수 있습니다.
 
 - 백엔드: Flask + SQLite (`app.py`)
@@ -38,7 +38,7 @@ Pickle 앱 없이도 폰 홈 화면에 설치해 직원들이 각자 6자리 코
 
 - **사장님**: 로그인 화면 → `사장님 (비밀번호)` 탭 → `OWNER_PASSWORD` 입력. 모든 직원·급여·손익·직원 관리 가능.
 - **직원**: 로그인 화면 → `직원 (6자리 코드)` 탭 → 사장님이 알려 준 6자리 코드 입력.
-  - 로그인하면 **본인 급여명세서 · 본인 출퇴근 · 본인 일마감 · 공유 스케줄/휴무 · 회의방/건의방**만 보이고, 다른 직원 급여와 손익은 서버에서 차단됩니다.
+  - 로그인하면 **본인 급여명세서 · 본인 매장오픈/매장마감 · 본인 일마감 · 공유 스케줄/휴무 · 활동방/건의방**만 보이고, 다른 직원 급여와 손익은 서버에서 차단됩니다.
 - 코드를 잃어버리면 사장님이 `직원` 탭에서 해당 직원을 눌러 **코드 재발급**을 합니다.
 - 헤더 오른쪽 **로그아웃** 버튼으로 언제든 로그아웃할 수 있습니다. 로그인 유지 기간은 30일입니다.
 
@@ -112,8 +112,12 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
 - `mode: "replace"` — payload에 들어 있는 항목(`staff`, `dailyCloses`, `payroll`, `pnl`, `paybacks`, `schedules`, `meetings`, `posts`)만 비우고 새로 채움
 - `dailyCloses`의 `gross` / `afterTax` / `finalSum`은 서버가 엑셀 수식대로 자동 계산합니다:
   - `gross = usim + rb + extra + free + addon`
-  - `afterTax = round(gross * 0.85)` (gross > 0일 때, 아니면 gross 그대로)
-  - `finalSum = afterTax + cash + usedPhone + grade + quickFee + nextPay`
+  - `afterTax = round(gross * 0.85)` (gross > 0일 때, 아니면 gross 그대로 — 마이너스 건은 100%)
+  - `finalSum (AA 최종 마감정산) = afterTax + cash + usedPhone - grade - nextPay`
+- `일마감`에서 `익월대납(nextPay)`을 입력하면(계좌 `bankAccount` 포함) `페이백 정리`에 `pb_dc_<일마감 id>` 행이 자동으로 생성·갱신되고, 0으로 바꾸면 삭제됩니다. 일마감 건을 삭제하면 연결된 페이백 행도 함께 삭제됩니다.
+- 기존 데이터 보정용 사장님 전용 보조 라우트: `POST /api/admin/recalc-daily-close` (모든 일마감 AA 수식 재계산), `POST /api/admin/sync-nextpay` (기존 익월대납 건을 페이백 정리로 일괄 동기화).
+- `페이백 정리` 화면은 매장별 총 건수·총액과 **다계좌 CSV 저장**(은행 대량이체 5열: `은행, 계좌번호, 금액, 고객명, 주식회사 하나컴퍼니`), **목록 복사**를 제공합니다.
+- `활동방`/`건의방` 글에는 사진(`imageData`, `data:image/` 2MB 이하)을 첨부할 수 있고, `posts.image_data` 컬럼은 기존 DB에 자동 `ALTER TABLE` 마이그레이션됩니다.
 - `claimCode`를 생략하면 서버가 6자리 코드를 자동 생성합니다 (사장님 화면 `직원` 탭에서 확인).
 - `schedules`(`date, time, type, staff, title, done`), `meetings`(`date, title, attendees, notes, actions`), `posts`(`channel, title, body, ...`)도 같은 방식으로 가져올 수 있습니다.
 - 가져오기가 성공하면 `is_sample` 표시가 해제됩니다. 처음 화면에 보이는 예시 데이터는 `직원` 탭 → **예시 데이터 비우기**로 지우세요.

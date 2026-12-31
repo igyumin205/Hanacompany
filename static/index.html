@@ -447,8 +447,8 @@
     <!-- TAB 3: 스케줄 · 실시간 출퇴근 · 공유 휴무 · 회의록 -->
     <section id="panel-schedule" class="tab-panel">
       <div class="chips" id="schedModeChips" style="margin-bottom:10px;">
-        <button type="button" class="chip active" data-smode="sched">출퇴근 · 스케줄</button>
-        <button type="button" class="chip" data-smode="meetroom">회의방</button>
+        <button type="button" class="chip active" data-smode="sched">오픈/마감 · 스케줄</button>
+        <button type="button" class="chip" data-smode="meetroom">활동방</button>
         <button type="button" class="chip" data-smode="suggest">건의방</button>
         <button type="button" class="chip" data-smode="meet">회의록</button>
       </div>
@@ -476,10 +476,10 @@
       </div>
       <div id="boardSubView" style="display:none;">
         <div class="section-head">
-          <h2 id="boardTitleLabel">회의방</h2>
+          <h2 id="boardTitleLabel">활동방</h2>
           <button type="button" class="btn btn-key btn-sm" id="addBoardPostBtn" style="min-height:38px;">글쓰기</button>
         </div>
-        <p class="muted-note" id="boardDescLabel" style="margin:-4px 0 10px;">안건·의견을 실시간으로 공유합니다.</p>
+        <p class="muted-note" id="boardDescLabel" style="margin:-4px 0 10px;">매장 활동 사진·근황·공지를 팀 전체가 실시간으로 올리는 방이에요.</p>
         <div id="boardPostList" class="list"></div>
       </div>
     </section>
@@ -499,7 +499,7 @@
           </div>
           <span id="dcBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
         </div>
-        <p class="hero-label">일마감 세금(85%) 반영 합계</p>
+        <p class="hero-label">최종 마감정산 (세금85%+현금+중고폰-그레이드-익월대납)</p>
         <p class="hero-total"><span id="dcAfterTaxTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
@@ -510,9 +510,9 @@
             <span>총정산</span>
             <strong id="dcGrossStat">0원</strong>
           </div>
-          <div class="hero-stat">
-            <span>최종합계</span>
-            <strong id="dcFinalStat">0원</strong>
+          <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(255,215,100,0.18);border:1px solid rgba(255,215,100,0.45);border-radius:10px;">
+            <span style="color:#ffe28a;">따로 뺄 세금(15%) ▸</span>
+            <strong id="dcFinalStat" style="color:#fff4cc;">0원</strong>
           </div>
         </div>
         <div class="hero-actions">
@@ -605,30 +605,26 @@
             </div>
             <span id="pbBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
           </div>
-          <p class="hero-label">이번 달 페이백 총액 (미지급 + 지급완료)</p>
+          <p class="hero-label">이번 달 페이백 총액 (일마감 익월대납 자동 연결)</p>
           <p class="hero-total"><span id="pbTotalAmt">0</span><small>원</small></p>
-          <div class="hero-grid">
+          <div class="hero-grid" style="grid-template-columns:repeat(2,minmax(0,1fr));">
             <div class="hero-stat">
-              <span>미지급</span>
-              <strong id="pbUnpaidStat">0원</strong>
-            </div>
-            <div class="hero-stat">
-              <span>지급완료</span>
-              <strong id="pbPaidStat">0원</strong>
-            </div>
-            <div class="hero-stat">
-              <span>건수</span>
+              <span>총 건수</span>
               <strong id="pbCountStat">0건</strong>
+            </div>
+            <div class="hero-stat">
+              <span>선택 매장</span>
+              <strong id="pbSelBranchStat">전체 4매장</strong>
             </div>
           </div>
           <div class="hero-actions">
-            <button type="button" class="hero-btn key" id="addPaybackBtn">
-              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-plus"></use></svg>
-              페이백 추가
+            <button type="button" class="hero-btn key" id="exportPaybackCsvBtn">
+              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-share"></use></svg>
+              다계좌 CSV 저장
             </button>
             <button type="button" class="hero-btn" id="copyPaybackBtn">
-              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-share"></use></svg>
-              이체 목록 복사
+              <svg class="glyph" width="16" height="16" aria-hidden="true"><use href="#glyph-list"></use></svg>
+              목록 복사
             </button>
           </div>
         </div>
@@ -947,10 +943,10 @@
     const ch = schedSubMode === 'suggest' ? 'suggestion' : 'meeting';
     const isSuggest = ch === 'suggestion';
     const list = (state.posts || []).filter((p) => p.channel === ch);
-    $('#boardTitleLabel').textContent = isSuggest ? `건의방 (${list.length})` : `회의방 (${list.length})`;
+    $('#boardTitleLabel').textContent = isSuggest ? `건의방 (${list.length})` : `활동방 (${list.length})`;
     $('#boardDescLabel').textContent = isSuggest
-      ? '익명으로도 편하게 건의할 수 있고, 사장님이 검토 완료 표시할 수 있어요.'
-      : '회의 안건·공지·의견을 팀 전체가 실시간으로 올리는 방이에요.';
+      ? '익명으로도 편하게 건의할 수 있고, 사진도 같이 올릴 수 있어요.'
+      : '매장 활동 사진·근황·공지를 팀 전체가 실시간으로 올리는 방이에요.';
 
     $('#boardPostList').innerHTML = list.length ? list.map((p) => `
       <div class="card" style="padding:14px 16px;">
@@ -967,8 +963,23 @@
             ${(mode === 'owner' || p.isMine) ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:34px;padding:0 9px;font-size:12px;" data-del-post="${esc(p.id)}">삭제</button>` : ''}
           </div>
         </div>
+        ${p.imageData ? `<img src="${esc(p.imageData)}" alt="첨부 사진" data-view-img="${esc(p.id)}" style="margin-top:10px;width:100%;max-height:320px;object-fit:cover;border-radius:12px;cursor:pointer;display:block;">` : ''}
         ${p.body ? `<div style="margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;color:var(--text);">${esc(p.body)}</div>` : ''}
-      </div>`).join('') : `<div class="empty">${isSuggest ? '아직 등록된 건의사항이 없습니다.' : '아직 올라온 회의 안건이 없습니다.'}</div>`;
+      </div>`).join('') : `<div class="empty">${isSuggest ? '아직 등록된 건의사항이 없습니다.' : '아직 올라온 활동 글이 없습니다.<br>매장 사진이나 근황을 올려 보세요!'}</div>`;
+
+    $$('[data-view-img]').forEach((img) => img.addEventListener('click', () => {
+      const post = (state.posts || []).find((x) => x.id === img.dataset.viewImg);
+      if (!post?.imageData) return;
+      openSheet(`
+        <div class="sheet-head">
+          <h3>${esc(post.title)}</h3>
+          <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+        </div>
+        <img src="${esc(post.imageData)}" alt="사진 크게 보기" style="width:100%;border-radius:12px;display:block;">
+        ${post.body ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${esc(post.body)}</p>` : ''}
+      `);
+      $('#closeSheetBtn').addEventListener('click', closeSheet);
+    }));
 
     $$('[data-toggle-post]').forEach((btn) => btn.addEventListener('click', async () => {
       const [pid, st] = btn.dataset.togglePost.split(':');
@@ -988,17 +999,55 @@
   function openBoardPostSheet() {
     const isSuggest = schedSubMode === 'suggest';
     const ch = isSuggest ? 'suggestion' : 'meeting';
+    let pickedImage = '';
     openSheet(`
       <div class="sheet-head">
-        <h3>${isSuggest ? '건의방 글쓰기' : '회의방 안건 올리기'}</h3>
+        <h3>${isSuggest ? '건의방 글쓰기' : '활동방 올리기'}</h3>
         <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
       </div>
-      <div class="field"><label for="bpTitle">제목</label><input class="input" id="bpTitle" placeholder="${isSuggest ? '예: 매장 비품 보충 요청' : '예: 1월 매장별 목표 논의'}"></div>
-      <div class="field"><label for="bpBody">내용</label><textarea class="textarea" id="bpBody" rows="4" placeholder="자유롭게 적어 주세요."></textarea></div>
+      <div class="field"><label for="bpTitle">제목</label><input class="input" id="bpTitle" placeholder="${isSuggest ? '예: 매장 비품 보충 요청' : '예: 오늘 매장 진열 완료!'}"></div>
+      <div class="field"><label for="bpBody">내용</label><textarea class="textarea" id="bpBody" rows="3" placeholder="자유롭게 적어 주세요."></textarea></div>
+      <div class="field">
+        <label for="bpPhoto">사진 첨부 (선택)</label>
+        <input class="input" id="bpPhoto" type="file" accept="image/*" style="padding:8px;">
+        <div id="bpPhotoPreviewWrap" style="display:none;margin-top:8px;position:relative;">
+          <img id="bpPhotoPreview" alt="첨부 미리보기" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;">
+          <button type="button" class="btn btn-sm btn-danger" id="bpPhotoClear" style="position:absolute;top:6px;right:6px;min-height:30px;padding:0 10px;font-size:12px;">제거</button>
+        </div>
+      </div>
       ${isSuggest ? `<label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="bpAnon"><span>익명으로 올리기 (작성자 이름은 다른 사람에게 숨겨져요)</span></label>` : ''}
       <button type="button" class="btn btn-key" id="saveBoardPostBtn" style="width:100%;">실시간 등록</button>
     `);
     $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#bpPhoto').addEventListener('change', (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      const reader = new FileReader();
+      reader.onload = () => {
+        const img = new Image();
+        img.onload = () => {
+          const maxDim = 960;
+          let w = img.width, h = img.height;
+          if (w > maxDim || h > maxDim) {
+            if (w >= h) { h = Math.round(h * maxDim / w); w = maxDim; }
+            else { w = Math.round(w * maxDim / h); h = maxDim; }
+          }
+          const c = document.createElement('canvas');
+          c.width = w; c.height = h;
+          c.getContext('2d').drawImage(img, 0, 0, w, h);
+          pickedImage = c.toDataURL('image/jpeg', 0.78);
+          $('#bpPhotoPreview').src = pickedImage;
+          $('#bpPhotoPreviewWrap').style.display = 'block';
+        };
+        img.src = reader.result;
+      };
+      reader.readAsDataURL(file);
+    });
+    $('#bpPhotoClear').addEventListener('click', () => {
+      pickedImage = '';
+      $('#bpPhoto').value = '';
+      $('#bpPhotoPreviewWrap').style.display = 'none';
+    });
     $('#saveBoardPostBtn').addEventListener('click', async () => {
       try {
         await apiFetch('api/posts', {
@@ -1007,11 +1056,67 @@
             channel: ch,
             title: $('#bpTitle').value.trim(),
             body: $('#bpBody').value.trim(),
+            imageData: pickedImage,
             isAnon: isSuggest ? !!$('#bpAnon')?.checked : false
           })
         });
         closeSheet(); await loadData(); toast('등록 완료!');
       } catch (e) { toast(e.message); }
+    });
+  }
+
+  function openTaxHoldSheet() {
+    const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
+    const all = state.dailyCloses || [];
+    const list = dcBranch === 'ALL' ? all : all.filter((x) => x.branch === dcBranch);
+    const grossSum = list.reduce((s, x) => s + (Number(x.gross) || 0), 0);
+    const afterTaxSum = list.reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+    const taxHoldSum = grossSum - afterTaxSum;
+    const cashSum = list.reduce((s, x) => s + (Number(x.cash) || 0), 0);
+    const usedSum = list.reduce((s, x) => s + (Number(x.usedPhone) || 0), 0);
+    const gradeSum = list.reduce((s, x) => s + (Number(x.grade) || 0), 0);
+    const nextPaySum = list.reduce((s, x) => s + (Number(x.nextPay) || 0), 0);
+    const finalSum = list.reduce((s, x) => s + (Number(x.finalSum) || 0), 0);
+    const brRows = branches.map((br) => {
+      const sub = all.filter((x) => x.branch === br);
+      const g = sub.reduce((s, x) => s + (Number(x.gross) || 0), 0);
+      const a = sub.reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+      return `<div class="calc-line"><span>${esc(br)} (${sub.length}건 · 총정산 ${fmt(g)}원)</span><strong>${fmt(g - a)}원</strong></div>`;
+    }).join('');
+    openSheet(`
+      <div class="sheet-head">
+        <h3>세금 별도 통장 적립 상세 (${esc(currentMonth)})</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
+      </div>
+      <div class="calc-box" style="margin-bottom:14px;">
+        <div class="calc-line"><span>조회 범위</span><strong>${esc(dcBranch === 'ALL' ? '전체 4매장' : dcBranch)} (${list.length}건)</strong></div>
+        <div class="calc-line"><span>총정산 (T)</span><strong>${fmt(grossSum)}원</strong></div>
+        <div class="calc-line"><span>세금 뺀 후 (U · 85%)</span><strong>${fmt(afterTaxSum)}원</strong></div>
+        <div class="calc-line total"><span>통장에 따로 뺄 세금 (15%)</span><span>${fmt(taxHoldSum)}원</span></div>
+      </div>
+      <div class="calc-box" style="margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">최종 마감정산 (AA) 계산 내역</div>
+        <div class="calc-line"><span>세금 뺀 후 (U)</span><strong>${fmt(afterTaxSum)}원</strong></div>
+        <div class="calc-line"><span>+ 현금 (V)</span><strong>+${fmt(cashSum)}원</strong></div>
+        <div class="calc-line"><span>+ 중고폰 (W)</span><strong>+${fmt(usedSum)}원</strong></div>
+        <div class="calc-line"><span>- 그레이드 (X)</span><strong>-${fmt(gradeSum)}원</strong></div>
+        <div class="calc-line"><span>- 익월대납 (Z)</span><strong>-${fmt(nextPaySum)}원</strong></div>
+        <div class="calc-line total"><span>최종 마감정산 (AA)</span><span>${fmt(finalSum)}원</span></div>
+      </div>
+      <div class="calc-box" style="margin-bottom:14px;">
+        <div style="font-size:13px;font-weight:700;margin-bottom:6px;">매장별 따로 뺄 세금 (15%)</div>
+        ${brRows}
+      </div>
+      <button type="button" class="btn btn-key btn-block" id="copyTaxHoldBtn">세금 적립 내역 복사</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#copyTaxHoldBtn').addEventListener('click', () => {
+      const txt = `[하나컴퍼니 ${currentMonth} 세금 별도 적립 상세 - ${dcBranch === 'ALL' ? '전체' : dcBranch}]\n`
+        + `총정산: ${fmt(grossSum)}원\n`
+        + `세금 85% 반영: ${fmt(afterTaxSum)}원\n`
+        + `★ 따로 뺄 세금(15%): ${fmt(taxHoldSum)}원\n`
+        + `최종 마감정산(AA): ${fmt(finalSum)}원`;
+      openCopySheet(`${currentMonth} 세금 적립 내역`, txt);
     });
   }
 
@@ -1024,11 +1129,14 @@
 
     const grossSum = list.reduce((s, x) => s + (Number(x.gross) || 0), 0);
     const afterTaxSum = list.reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+    const taxHoldSum = grossSum - afterTaxSum;
     const finalSum = list.reduce((s, x) => s + (Number(x.finalSum) || 0), 0);
-    $('#dcAfterTaxTotal').textContent = fmt(afterTaxSum);
+    $('#dcAfterTaxTotal').textContent = fmt(finalSum);
     $('#dcCountStat').textContent = `${list.length}건`;
     $('#dcGrossStat').textContent = fmt(grossSum) + '원';
-    $('#dcFinalStat').textContent = fmt(finalSum) + '원';
+    $('#dcFinalStat').textContent = fmt(taxHoldSum) + '원';
+    const taxBtn = $('#taxHoldDetailBtn');
+    if (taxBtn) taxBtn.onclick = openTaxHoldSheet;
     $('#dcListSub').textContent = `${list.length}건`;
 
     $('#dailyCloseList').innerHTML = list.length ? list.map((x) => `
@@ -1042,8 +1150,8 @@
           <div class="row-sub">${esc(x.date)} · ${esc(x.seller || '-')} · ${esc(x.model || '-')}${x.vendor ? ' · ' + esc(x.vendor) : ''}</div>
         </div>
         <div class="row-right">
-          <div class="row-amt" style="color:${x.afterTax >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(x.afterTax)}<small>원</small></div>
-          <div class="row-sub">총정산 ${fmt(x.gross)}</div>
+          <div class="row-amt" style="color:${x.finalSum >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(x.finalSum)}<small>원</small></div>
+          <div class="row-sub">세금85% ${fmt(x.afterTax)}</div>
         </div>
       </div>`).join('') : `<div class="empty">아직 입력된 일마감 건이 없습니다.<br>위 <strong>개통 건 입력</strong> 버튼을 눌러 바로 등록하세요.</div>`;
 
@@ -1111,6 +1219,7 @@
         <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="number" inputmode="numeric" value="${d.quickFee}"></div>
         <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="number" inputmode="numeric" value="${d.nextPay}"></div>
       </div>
+      <div class="field"><label for="dcBank">페이백 계좌 (익월대납 입력 시 페이백 정리로 자동 연결)</label><input class="input" id="dcBank" value="${esc(d.bankAccount || '')}" placeholder="예: 국민은행 123456-78-901234"></div>
       <div class="field"><label for="dcMemo">특이사항 메모</label><input class="input" id="dcMemo" value="${esc(d.memo)}" placeholder="결합·요금제 변경 약속 등"></div>
       <div class="calc-box" id="dcCalcPreview"></div>
       <div class="btn-row">
@@ -1141,17 +1250,18 @@
       grade: Number($('#dcGrade').value) || 0,
       quickFee: Number($('#dcQuick').value) || 0,
       nextPay: Number($('#dcNext').value) || 0,
+      bankAccount: $('#dcBank').value.trim(),
       memo: $('#dcMemo').value.trim()
     });
     const updDc = () => {
       const v = readDc();
       const gross = v.usim + v.rb + v.extra + v.free + v.addon;
       const afterTax = gross > 0 ? Math.round(gross * 0.85) : gross;
-      const finalSum = afterTax + v.cash + v.usedPhone + v.grade + v.quickFee + v.nextPay;
+      const finalSum = afterTax + v.cash + v.usedPhone - v.grade - v.nextPay;
       $('#dcCalcPreview').innerHTML = `
         <div class="calc-line"><span>총정산 (유심+R/B+추가+프리+부가)</span><strong>${fmt(gross)}원</strong></div>
-        <div class="calc-line"><span>세금 반영 (양수 × 85%)</span><strong>${fmt(afterTax)}원</strong></div>
-        <div class="calc-line total"><span>최종합계</span><span>${fmt(finalSum)}원</span></div>`;
+        <div class="calc-line"><span>세금 뗀 후 (× 85%)</span><strong>${fmt(afterTax)}원</strong></div>
+        <div class="calc-line total"><span>최종 마감정산 (+현금+중고폰-그레이드-익월대납)</span><span>${fmt(finalSum)}원</span></div>`;
     };
     updDc();
     ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext'].forEach((id) => $(id).addEventListener('input', updDc));
@@ -1254,7 +1364,7 @@
       $('#pnlExpStat').textContent = '-' + fmt(c.totalExp) + '원';
       $('#pnlMarginStat').textContent = `${c.margin}%`;
 
-      const brDcSum = (state.dailyCloses || []).filter((x) => x.branch === pnlBranch).reduce((s, x) => s + (Number(x.afterTax) || 0), 0);
+      const brDcSum = (state.dailyCloses || []).filter((x) => x.branch === pnlBranch).reduce((s, x) => s + (Number(x.finalSum) || 0), 0);
       const brPbSum = (state.paybacks || []).filter((x) => x.branch === pnlBranch).reduce((s, x) => s + (Number(x.amount) || 0), 0);
       $('#pnlBodyWrap').innerHTML = `
         <div class="card">
@@ -1647,7 +1757,7 @@
       const rows = state.staff.map((s) => {
         const a = attMap[s.id] || {};
         const statusCls = a.clockOut ? 'badge-quiet' : a.clockIn ? 'badge-green' : 'badge-amber';
-        const statusTxt = a.clockOut ? `퇴근 ${a.clockOut}` : a.clockIn ? `출근 ${a.clockIn}` : '미출근';
+        const statusTxt = a.clockOut ? `매장마감 ${a.clockOut}` : a.clockIn ? `매장오픈 ${a.clockIn}` : '미오픈';
         return `
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 0;">
             <div style="min-width:0;">
@@ -1656,8 +1766,8 @@
               ${a.clockIn && a.clockOut ? `<span style="font-size:12px;color:var(--quiet);margin-left:4px;">(${esc(a.clockIn)}~${esc(a.clockOut)})</span>` : ''}
             </div>
             <div style="display:flex;gap:4px;flex-shrink:0;">
-              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:in">오픈</button>
-              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:out">퇴근</button>
+              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:in">매장오픈</button>
+              <button type="button" class="btn btn-sm" style="min-height:36px;padding:0 10px;font-size:12px;" data-clock-staff="${esc(s.id)}:out">매장마감</button>
             </div>
           </div>`;
       }).join('');
@@ -1665,8 +1775,8 @@
         <div class="card" style="padding:16px;">
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
             <div>
-              <strong style="font-size:16px;">오늘 실시간 출근·퇴근</strong>
-              <div class="muted-note">${esc(today)} · 출근 ${clockedInCnt} / ${state.staff.length}명</div>
+              <strong style="font-size:16px;">오늘 실시간 매장오픈·매장마감</strong>
+              <div class="muted-note">${esc(today)} · 매장오픈 ${clockedInCnt} / ${state.staff.length}명</div>
             </div>
             <button type="button" class="btn btn-sm" id="ownerDayoffBtn" style="min-height:40px;">휴무 등록</button>
           </div>
@@ -1678,7 +1788,7 @@
         try {
           const r = await apiFetch('api/attendance/clock', { method: 'POST', body: JSON.stringify({ staffId, action }) });
           await loadData();
-          toast(`${r.name} ${action === 'in' ? '오픈(출근)' : '퇴근'} ${r.time} 기록 완료`);
+          toast(`${r.name} ${action === 'in' ? '매장오픈' : '매장마감'} ${r.time} 기록 완료`);
         } catch (e) { toast(e.message); }
       }));
       $('#ownerDayoffBtn')?.addEventListener('click', () => openDayoffSheet(true));
@@ -1691,7 +1801,7 @@
         : (state.teamTodayAttendance || []);
       const pills = team.map((t) => {
         const cls = t.clockOut ? 'badge-quiet' : t.clockIn ? 'badge-green' : 'badge-amber';
-        const txt = t.clockOut ? `${t.name} 퇴근` : t.clockIn ? `${t.name} 출근` : `${t.name} 대기`;
+        const txt = t.clockOut ? `${t.name} 매장마감` : t.clockIn ? `${t.name} 매장오픈` : `${t.name} 대기`;
         return `<span class="badge ${cls}">${esc(txt)}</span>`;
       }).join('');
 
@@ -1699,14 +1809,14 @@
         <div class="card" style="padding:16px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;margin-bottom:10px;">
             <div>
-              <strong style="font-size:16px;">오늘 오픈 · 퇴근 체크</strong>
-              <div class="muted-note">${esc(today)} · 출근 ${esc(myAtt.clockIn || '—')} · 퇴근 ${esc(myAtt.clockOut || '—')}</div>
+              <strong style="font-size:16px;">오늘 매장오픈 · 매장마감 체크</strong>
+              <div class="muted-note">${esc(today)} · 매장오픈 ${esc(myAtt.clockIn || '—')} · 매장마감 ${esc(myAtt.clockOut || '—')}</div>
             </div>
             <button type="button" class="btn btn-sm" id="memberDayoffBtn" style="min-height:40px;">휴무 신청</button>
           </div>
           <div class="btn-row">
-            <button type="button" class="btn btn-key" id="myClockInBtn" style="flex:1;">오픈(출근) 체크</button>
-            <button type="button" class="btn" id="myClockOutBtn" style="flex:1;">퇴근 체크</button>
+            <button type="button" class="btn btn-key" id="myClockInBtn" style="flex:1;">매장오픈 체크</button>
+            <button type="button" class="btn" id="myClockOutBtn" style="flex:1;">매장마감 체크</button>
           </div>
           ${team.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-top:12px;">${pills}</div>` : ''}
         </div>`;
@@ -1716,7 +1826,7 @@
         try {
           const r = await apiFetch('api/attendance/clock', { method: 'POST', body: JSON.stringify({ action }) });
           await loadData();
-          toast(`${action === 'in' ? '오픈(출근)' : '퇴근'} ${r.time} 실시간 체크 완료!`);
+          toast(`${action === 'in' ? '매장오픈' : '매장마감'} ${r.time} 실시간 체크 완료!`);
         } catch (e) { toast(e.message); }
       };
       $('#myClockInBtn')?.addEventListener('click', () => doClock('in'));
@@ -1762,11 +1872,8 @@
     $$('#pbBranchChips .chip').forEach((ch) => ch.classList.toggle('active', ch.dataset.pbBranch === pbBranch));
 
     const total = list.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-    const unpaid = list.filter((x) => !x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-    const paid = list.filter((x) => x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
     $('#pbTotalAmt').textContent = fmt(total);
-    $('#pbUnpaidStat').textContent = fmt(unpaid) + '원';
-    $('#pbPaidStat').textContent = fmt(paid) + '원';
+    $('#pbSelBranchStat').textContent = pbBranch === 'ALL' ? '전체 4매장' : pbBranch;
     $('#pbCountStat').textContent = `${list.length}건`;
     $('#pbListSub').textContent = `${list.length}건`;
 
@@ -1774,8 +1881,7 @@
       const sumRows = branches.map((br) => {
         const sub = all.filter((x) => x.branch === br);
         const brTot = sub.reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        const brUnp = sub.filter((x) => !x.paid).reduce((s, x) => s + (Number(x.amount) || 0), 0);
-        return `<div class="calc-line"><span>${esc(br)} (${sub.length}건 · 미지급 ${fmt(brUnp)}원)</span><strong>${fmt(brTot)}원</strong></div>`;
+        return `<div class="calc-line"><span>${esc(br)} (${sub.length}건)</span><strong>${fmt(brTot)}원</strong></div>`;
       }).join('');
       $('#pbSummaryWrap').innerHTML = `<div class="card" style="padding:14px 16px;margin-bottom:10px;"><strong style="font-size:14px;display:block;margin-bottom:8px;">월말 매장별 페이백 합계</strong>${sumRows}</div>`;
     } else {
@@ -1783,28 +1889,19 @@
     }
 
     $('#paybackList').innerHTML = list.length ? list.map((x) => `
-      <div class="row-tap" style="align-items:center;">
-        <label class="chk-wrap"><input type="checkbox" class="chk" data-pb-chk="${esc(x.id)}" ${x.paid ? 'checked' : ''}></label>
-        <div class="row-left" data-edit-pb="${esc(x.id)}">
-          <div class="row-title ${x.paid ? 'done-text' : ''}">
+      <div class="row-tap" data-edit-pb="${esc(x.id)}">
+        <div class="row-left">
+          <div class="row-title">
             <span>${esc(x.customer || '고객')}</span>
             <span class="badge badge-blue">${esc(x.branch)}</span>
-            <span class="badge ${x.paid ? 'badge-green' : 'badge-amber'}">${x.paid ? '지급완료' : '미지급'}</span>
           </div>
           <div class="row-sub">${esc(x.bankAccount || '계좌 미입력')} · ${esc(x.date)}${x.seller ? ' · ' + esc(x.seller) : ''}</div>
         </div>
-        <div class="row-right" data-edit-pb="${esc(x.id)}">
+        <div class="row-right">
           <div class="row-amt">${fmt(x.amount)}<small>원</small></div>
         </div>
-      </div>`).join('') : `<div class="empty">이번 달 등록된 페이백 건이 없습니다.<br>위 <strong>페이백 추가</strong> 버튼으로 고객 계좌를 등록해 주세요.</div>`;
+      </div>`).join('') : `<div class="empty">연동된 페이백 내역이 없습니다.<br><strong>일마감</strong>에서 <strong>익월대납</strong> 금액을 입력하면 자동으로 여기에 들어옵니다.</div>`;
 
-    $$('[data-pb-chk]').forEach((chk) => chk.addEventListener('change', async (e) => {
-      try {
-        await apiFetch(`api/payback/${encodeURIComponent(chk.dataset.pbChk)}/toggle`, { method: 'POST', body: JSON.stringify({ paid: e.target.checked }) });
-        await loadData();
-        toast(e.target.checked ? '지급완료 처리했어요!' : '미지급으로 변경했어요.');
-      } catch (err) { toast(err.message); }
-    }));
     $$('[data-edit-pb]').forEach((el) => el.addEventListener('click', () => openPaybackSheet(el.dataset.editPb)));
   }
 
@@ -1833,7 +1930,6 @@
         <div class="field"><label for="pbSeller">담당 판매사</label><input class="input" id="pbSeller" value="${esc(d.seller)}" placeholder="예: 황성연"></div>
         <div class="field"><label for="pbMemo">메모</label><input class="input" id="pbMemo" value="${esc(d.memo)}" placeholder="약속일 등"></div>
       </div>
-      <label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="pbPaid" ${d.paid?'checked':''}><span>지급완료</span></label>
       <div class="btn-row">
         ${existing ? `<button type="button" class="btn btn-danger" id="delPbBtn">삭제</button>` : ''}
         <button type="button" class="btn btn-key" id="savePbBtn" style="flex:1;">저장</button>
@@ -1852,7 +1948,7 @@
             bankAccount: $('#pbBank').value.trim(),
             amount: Number($('#pbAmt').value) || 0,
             seller: $('#pbSeller').value.trim(),
-            paid: !!$('#pbPaid').checked,
+            paid: false,
             memo: $('#pbMemo').value.trim()
           })
         });
@@ -2114,7 +2210,27 @@
     pbBranch = ch.dataset.pbBranch;
     renderPaybacks();
   }));
-  $('#addPaybackBtn').addEventListener('click', () => openPaybackSheet(null));
+  $('#exportPaybackCsvBtn').addEventListener('click', () => {
+    const all = state.paybacks || [];
+    const list = pbBranch === 'ALL' ? all : all.filter((x) => x.branch === pbBranch);
+    if (!list.length) { toast('내보낼 페이백 내역이 없습니다.'); return; }
+    const escCsv = (v) => `"${String(v ?? '').replace(/"/g, '""')}"`;
+    const rows = list.map((x) => {
+      const parts = String(x.bankAccount || '').trim().split(/\s+/);
+      const bank = parts.length >= 2 ? parts[0] : '';
+      const acct = parts.length >= 2 ? parts.slice(1).join(' ') : String(x.bankAccount || '').trim();
+      return [bank, acct, Number(x.amount) || 0, x.customer || '', '주식회사 하나컴퍼니'].map(escCsv).join(',');
+    });
+    const csv = '\uFEFF' + rows.join('\n');
+    const blob = new Blob([csv], { type: 'text/csv;charset=utf-8;' });
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    a.download = `하나컴퍼니_${currentMonth}_다계좌_${pbBranch === 'ALL' ? '전체' : pbBranch}.csv`;
+    document.body.appendChild(a);
+    a.click();
+    setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+    toast('은행 다계좌 이체용 5열 CSV를 준비했어요!');
+  });
   $('#copyPaybackBtn').addEventListener('click', () => {
     const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
     const all = state.paybacks || [];
@@ -2125,7 +2241,7 @@
       const sub = list.filter((x) => x.branch === br);
       const tot = sub.reduce((s, x) => s + (Number(x.amount) || 0), 0);
       lines.push(`\n■ ${br} (${sub.length}건 · 합계 ${fmt(tot)}원)`);
-      sub.forEach((x) => lines.push(`- ${x.customer} | ${x.bankAccount} | ${fmt(x.amount)}원 | ${x.paid ? '지급완료' : '미지급'}`));
+      sub.forEach((x) => lines.push(`- ${x.customer} | ${x.bankAccount} | ${fmt(x.amount)}원`));
     });
     openCopySheet(`${currentMonth} 페이백 이체 목록`, lines.join('\n'));
   });
