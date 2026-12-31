@@ -715,8 +715,8 @@
             <span>건수</span>
             <strong id="dcCountStat">0건</strong>
           </div>
-          <div class="hero-stat">
-            <span>총정산</span>
+          <div class="hero-stat" id="grossVendorDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(229,200,120,0.08);border:1px solid rgba(229,200,120,0.28);border-radius:12px;">
+            <span style="color:#E5C878;">총정산 ▸</span>
             <strong id="dcGrossStat">0원</strong>
           </div>
           <div class="hero-stat" id="taxHoldDetailBtn" role="button" tabindex="0" style="cursor:pointer;background:rgba(229,200,120,0.14);border:1px solid rgba(229,200,120,0.42);border-radius:12px;">
@@ -1516,6 +1516,64 @@
     });
   }
 
+  function openVendorBreakdownSheet() {
+    const all = state.dailyCloses || [];
+    const list = dcBranch === 'ALL' ? all : all.filter((x) => x.branch === dcBranch);
+    const map = {};
+    list.forEach((x) => {
+      const v = String(x.vendor || '').trim() || '미입력';
+      if (!map[v]) map[v] = { vendor: v, count: 0, gross: 0, afterTax: 0, finalSum: 0 };
+      map[v].count += 1;
+      map[v].gross += Number(x.gross) || 0;
+      map[v].afterTax += Number(x.afterTax) || 0;
+      map[v].finalSum += Number(x.finalSum) || 0;
+    });
+    const rows = Object.values(map).sort((a, b) => b.gross - a.gross);
+    const totCount = list.length;
+    const totGross = rows.reduce((s, r) => s + r.gross, 0);
+    const totAfter = rows.reduce((s, r) => s + r.afterTax, 0);
+    const totFinal = rows.reduce((s, r) => s + r.finalSum, 0);
+    const rowsHtml = rows.length ? rows.map((r) => `
+      <div style="padding:10px 12px;border-radius:12px;background:var(--fill);border:1px solid rgba(255,255,255,0.07);margin-bottom:7px;">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:5px;">
+          <div style="font-size:14px;font-weight:800;color:#F8F4E8;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(r.vendor)}</div>
+          <span style="font-size:11px;font-weight:800;color:#111214;background:#E5C878;border-radius:999px;padding:2px 8px;flex-shrink:0;">${r.count}건</span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;color:var(--quiet);font-variant-numeric:tabular-nums;">
+          <span>총정산 <b style="color:var(--text);">${fmt(r.gross)}원</b></span>
+          <span>세금85% <b style="color:var(--text);">${fmt(r.afterTax)}원</b></span>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;font-size:12px;margin-top:3px;font-variant-numeric:tabular-nums;">
+          <span style="color:var(--quiet);">최종 마감정산</span>
+          <b style="color:#E5C878;">${fmt(r.finalSum)}원</b>
+        </div>
+      </div>`).join('') : `<div class="empty" style="padding:16px 0;">이 달 등록된 개통 건이 없어요.</div>`;
+    openSheet(`
+      <div class="sheet-head">
+        <h3>🏢 거래처별 정산 내역 (${esc(currentMonth)})</h3>
+        <button type="button" class="icon-btn" id="closeSheetBtn">닫기</button>
+      </div>
+      <div class="calc-box" style="margin-bottom:12px;">
+        <div class="calc-line"><span>조회 범위</span><strong>${esc(dcBranch === 'ALL' ? '전체 4매장' : dcBranch)} (${totCount}건 · 거래처 ${rows.length}곳)</strong></div>
+        <div class="calc-line"><span>총정산 합계</span><strong>${fmt(totGross)}원</strong></div>
+        <div class="calc-line"><span>세금 85% 합계</span><strong>${fmt(totAfter)}원</strong></div>
+        <div class="calc-line total"><span>최종 마감정산 합계</span><span>${fmt(totFinal)}원</span></div>
+      </div>
+      <div style="max-height:46vh;overflow-y:auto;margin-bottom:12px;">${rowsHtml}</div>
+      <button type="button" class="btn btn-key btn-block" id="copyVendorSumBtn">거래처별 내역 복사</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#copyVendorSumBtn').addEventListener('click', () => {
+      const lines = [
+        `[하나컴퍼니 ${currentMonth} 거래처별 정산 - ${dcBranch === 'ALL' ? '전체' : dcBranch}]`,
+        `합계: ${totCount}건 / 총정산 ${fmt(totGross)}원 / 최종마감 ${fmt(totFinal)}원`,
+        '',
+        ...rows.map((r) => `- ${r.vendor}: ${r.count}건 | 총정산 ${fmt(r.gross)}원 | 최종마감 ${fmt(r.finalSum)}원`),
+      ];
+      openCopySheet(`${currentMonth} 거래처별 정산`, lines.join('\n'));
+    });
+  }
+
   function openTaxHoldSheet() {
     const branches = state.branches || ['본점', '와동2호점', '도일점', '선부점'];
     const all = state.dailyCloses || [];
@@ -1588,6 +1646,8 @@
     $('#dcFinalStat').textContent = fmt(taxHoldSum) + '원';
     const taxBtn = $('#taxHoldDetailBtn');
     if (taxBtn) taxBtn.onclick = openTaxHoldSheet;
+    const grossBtn = $('#grossVendorDetailBtn');
+    if (grossBtn) grossBtn.onclick = openVendorBreakdownSheet;
     $('#dcListSub').textContent = `${list.length}건`;
 
     $('#dailyCloseList').innerHTML = list.length ? list.map((x) => `
