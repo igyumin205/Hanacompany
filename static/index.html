@@ -385,6 +385,14 @@
     .top-actions, .topbar > div:last-child { display: grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; gap: 6px !important; width: 100% !important; }
     .top-actions > *, .topbar > div:last-child > * { width: 100% !important; justify-content: center !important; }
   }
+  .edit-pill {
+    display: inline-flex; align-items: center; justify-content: center;
+    padding: 4px 10px; border-radius: 999px; font-size: 11px; font-weight: 700;
+    color: #E5C878; background: rgba(229,200,120,0.14);
+    border: 1px solid rgba(229,200,120,0.38); cursor: pointer;
+    flex-shrink: 0; white-space: nowrap; line-height: 1.2;
+  }
+  .edit-pill:active { transform: scale(0.95); }
 </style>
 </head>
 <body>
@@ -1294,7 +1302,7 @@
         </div>
         <div class="row-right">
           <div class="row-amt" style="color:${x.finalSum >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(x.finalSum)}<small>원</small></div>
-          <div class="row-sub">세금85% ${fmt(x.afterTax)}</div>
+          <div class="row-sub" style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">세금85% ${fmt(x.afterTax)} <span class="edit-pill">수정</span></div>
         </div>
       </div>`).join('') : `<div class="empty">아직 입력된 일마감 건이 없습니다.<br>위 <strong>개통 건 입력</strong> 버튼을 눌러 바로 등록하세요.</div>`;
 
@@ -1844,6 +1852,7 @@
               <span class="code-pill" style="padding:0;background:transparent;">${esc(s.claimCode || '')}</span>
             </div>
             <div style="display:flex;gap:6px;">
+              <button type="button" class="btn btn-sm" style="background:rgba(229,200,120,0.16);border:1px solid rgba(229,200,120,0.4);color:#E5C878;min-height:38px;padding:0 10px;font-weight:700;" data-edit-staff="${esc(s.id)}">수정</button>
               <button type="button" class="btn btn-sm" style="background:var(--card);min-height:38px;padding:0 10px;" data-copy-code="${esc(s.claimCode || '')}">복사</button>
               <button type="button" class="btn btn-sm" style="background:var(--card);min-height:38px;padding:0 10px;" data-reset-code="${esc(s.id)}">재발급</button>
             </div>
@@ -2223,6 +2232,7 @@
             </div>
             <div class="row-sub">${esc(item.date)}${item.time ? ' · ' + esc(item.time) : ''} · ${esc(item.staff || '전체')}</div>
           </div>
+          ${mode === 'owner' ? `<button type="button" class="edit-pill" data-edit-sched="${esc(item.id)}">수정</button>` : ''}
           ${canCancelOwn ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:38px;padding:0 10px;font-size:12px;" data-cancel-off="${esc(item.id)}">취소</button>` : ''}
         </div>`;
     }).join('') : `<div class="empty">등록된 스케줄이 없습니다.</div>`;
@@ -2310,7 +2320,10 @@
               <div class="row-title">${esc(m.title)}</div>
               <div class="row-sub">${esc(m.date)}${m.attendees ? ' · 참석: ' + esc(m.attendees) : ''}</div>
             </div>
-            ${acts.length ? `<span class="badge ${doneCnt === acts.length ? 'badge-green' : 'badge-quiet'}">${doneCnt}/${acts.length}</span>` : ''}
+            <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
+              ${acts.length ? `<span class="badge ${doneCnt === acts.length ? 'badge-green' : 'badge-quiet'}">${doneCnt}/${acts.length}</span>` : ''}
+              ${mode === 'owner' ? `<button type="button" class="edit-pill" data-edit-meet="${esc(m.id)}">수정</button>` : ''}
+            </div>
           </div>
           ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-line;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
           ${m.imageData ? `<img src="${esc(m.imageData)}" alt="회의록 사진" data-view-photo="${esc(m.id)}" style="display:block;width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-top:10px;cursor:pointer;border:1px solid rgba(255,255,255,0.10);">` : ''}
