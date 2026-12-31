@@ -588,7 +588,10 @@
       <div id="meetSubView" style="display:none;">
         <div class="section-head">
           <h2>회의록 · 액션 아이템</h2>
-          <span id="meetCountLabel">0건</span>
+          <div style="display:flex;align-items:center;gap:8px;">
+            <span id="meetCountLabel">0건</span>
+            <button type="button" class="btn btn-sm btn-key" id="addMeetBtn" style="white-space:nowrap;">+ 회의록 작성</button>
+          </div>
         </div>
         <div id="meetingList" class="list"></div>
       </div>
@@ -2327,20 +2330,20 @@
       const acts = Array.isArray(m.actions) ? m.actions : [];
       const doneCnt = acts.filter((a) => a.done).length;
       const actHtml = acts.map((a, idx) => `
-        <label class="action-item" style="cursor:${mode === 'owner' ? 'pointer' : 'default'};">
-          <input type="checkbox" class="chk" data-meet-act="${esc(m.id)}:${idx}" ${a.done ? 'checked' : ''} ${mode !== 'owner' ? 'disabled' : ''}>
+        <label class="action-item" style="cursor:pointer;">
+          <input type="checkbox" class="chk" data-meet-act="${esc(m.id)}:${idx}" ${a.done ? 'checked' : ''}>
           <span class="${a.done ? 'done-text' : ''}">${esc(a.text)}</span>
         </label>`).join('');
       return `
         <div class="card" style="padding:16px;">
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;${mode === 'owner' ? 'cursor:pointer;' : ''}" ${mode === 'owner' ? `data-edit-meet="${esc(m.id)}"` : ''}>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:10px;cursor:pointer;" data-edit-meet="${esc(m.id)}">
             <div style="min-width:0;">
               <div class="row-title">${esc(m.title)}</div>
               <div class="row-sub">${esc(m.date)}${m.attendees ? ' · 참석: ' + esc(m.attendees) : ''}</div>
             </div>
             <div style="display:flex;align-items:center;gap:6px;flex-shrink:0;">
               ${acts.length ? `<span class="badge ${doneCnt === acts.length ? 'badge-green' : 'badge-quiet'}">${doneCnt}/${acts.length}</span>` : ''}
-              ${mode === 'owner' ? `<button type="button" class="edit-pill" data-edit-meet="${esc(m.id)}">수정</button>` : ''}
+              <button type="button" class="edit-pill" data-edit-meet="${esc(m.id)}">수정</button>
             </div>
           </div>
           ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-line;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
@@ -2360,17 +2363,15 @@
       $('#closeSheetBtn').addEventListener('click', closeSheet);
     }));
 
-    if (mode === 'owner') {
-      $$('[data-edit-meet]').forEach((el) => el.addEventListener('click', () => openMeetSheet(el.dataset.editMeet)));
-      $$('[data-meet-act]').forEach((chk) => chk.addEventListener('change', async (e) => {
-        const [mid, idx] = chk.dataset.meetAct.split(':');
-        const obj = state.meetings.find((x) => x.id === mid);
-        if (!obj || !obj.actions[idx]) return;
-        obj.actions[idx].done = e.target.checked;
-        await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify(obj) });
-        await loadData();
-      }));
-    }
+    $$('[data-edit-meet]').forEach((el) => el.addEventListener('click', () => openMeetSheet(el.dataset.editMeet)));
+    $$('[data-meet-act]').forEach((chk) => chk.addEventListener('change', async (e) => {
+      const [mid, idx] = chk.dataset.meetAct.split(':');
+      const obj = state.meetings.find((x) => x.id === mid);
+      if (!obj || !obj.actions[idx]) return;
+      obj.actions[idx].done = e.target.checked;
+      await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify(obj) });
+      await loadData();
+    }));
   }
 
   function openMeetSheet(meetId) {
@@ -2440,6 +2441,7 @@
 
   // ---- Global Events ----
   $$('.tab-btn').forEach((b) => b.addEventListener('click', () => switchTab(b.dataset.tab)));
+  $('#addMeetBtn')?.addEventListener('click', () => openMeetSheet(null));
   $('#topAddBtn').addEventListener('click', () => {
     if (currentTab === 'daily') openDailyCloseSheet(null);
     else if (currentTab === 'schedule') {

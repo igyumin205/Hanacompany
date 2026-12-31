@@ -1053,8 +1053,8 @@ def api_schedule_delete(scid):
 
 @app.post("/api/meeting")
 def api_meeting_save():
-    if not is_owner():
-        return jsonify(ok=False, error="대표자만 작성·수정할 수 있습니다."), 403
+    if caller_role() not in ("owner", "member"):
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
     init_db()
     d = request.get_json(silent=True) or {}
     title = str(d.get("title", "")).strip()
@@ -1099,8 +1099,8 @@ def api_meeting_save():
 
 @app.delete("/api/meeting/<mid>")
 def api_meeting_delete(mid):
-    if not is_owner():
-        return jsonify(ok=False, error="대표자만 삭제할 수 있습니다."), 403
+    if caller_role() not in ("owner", "member"):
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
     init_db()
     conn = get_conn()
     try:
