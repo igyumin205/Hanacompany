@@ -290,6 +290,37 @@
     gap: 2px; font: inherit; font-size: 10.5px; font-weight: 600; cursor: pointer; min-width: 0;
   }
   .tab-btn.active { color: var(--text); background: var(--fill); }
+  @keyframes ripOpen {
+    0% { transform: scale(0.75) rotate(-6deg); opacity: 0; }
+    55% { transform: scale(1.08) rotate(2deg); opacity: 1; }
+    100% { transform: scale(1) rotate(0deg); opacity: 1; }
+  }
+  .gacha-slot-unopened {
+    appearance: none;
+    border: 1.5px dashed rgba(229,200,120,0.68);
+    background: linear-gradient(145deg, #2B2416, #1D1A12);
+    color: #F5E1A4;
+    border-radius: 10px;
+    aspect-ratio: 1 / 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    font: inherit; font-size: 15px; font-weight: 900;
+    cursor: pointer;
+    box-shadow: inset 0 1px 0 rgba(255,255,255,0.08), 0 3px 8px rgba(0,0,0,0.28);
+    transition: transform 0.12s ease, border-color 0.15s ease;
+    padding: 2px;
+  }
+  .gacha-slot-unopened:active { transform: scale(0.92) rotate(-3deg); }
+  .gacha-slot-opened {
+    border: 1px solid rgba(255,255,255,0.09);
+    background: #101116;
+    border-radius: 10px;
+    aspect-ratio: 1 / 1;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    padding: 2px; text-align: center; min-width: 0; overflow: hidden;
+  }
+  .gacha-slot-opened.win-1 { border-color: #F5E1A4; background: rgba(229,200,120,0.18); }
+  .gacha-slot-opened.win-2 { border-color: rgba(147,197,253,0.55); background: rgba(59,130,246,0.14); }
+  .gacha-slot-opened.win-3 { border-color: rgba(134,239,172,0.5); background: rgba(34,197,94,0.12); }
   .sheet-backdrop {
     position: fixed; inset: 0; background: rgba(0,0,0,0.45);
     display: none; align-items: flex-end; justify-content: center; z-index: 50;
@@ -640,9 +671,14 @@
       </div>
     </section>
 
-    <!-- TAB: 프로모션 (독립 하단 탭) -->
+    <!-- TAB: 프로모션 (독립 하단 탭 — 목표 달성률 + 문방구 추억의 뽑기) -->
     <section id="panel-promo" class="tab-panel">
+      <div class="chips" id="promoModeChips" style="margin-bottom:10px;">
+        <button type="button" class="chip active" data-pmode="goal" style="min-height:33px;padding:0 13px;font-size:12.5px;">📊 매장 목표 달성률</button>
+        <button type="button" class="chip" data-pmode="gacha" style="min-height:33px;padding:0 13px;font-size:12.5px;">🎟️ 추억의 뽑기</button>
+      </div>
       <div id="promoCardWrap"></div>
+      <div id="gachaWrap" style="display:none;"></div>
     </section>
 
     <!-- TAB: 회의록 (독립 하단 탭 — 전체 직원 작성/수정 가능) -->
@@ -1153,7 +1189,8 @@
     $('#topAddLabel').textContent = labels[tab] || '추가';
     $('#topAddBtn').style.display = (tab === 'daily' || tab === 'meet' || (effectiveMode() === 'owner' && tab !== 'pnl' && tab !== 'chat' && tab !== 'promo' && tab !== 'manager')) ? 'inline-flex' : 'none';
     if (tab === 'promo') {
-      renderPromotions(effectiveMode());
+      if (promoSubMode === 'gacha') loadAndRenderGacha(effectiveMode());
+      else renderPromotions(effectiveMode());
     }
     if (tab === 'meet') {
       renderMeetings(effectiveMode());
@@ -2435,6 +2472,194 @@
     });
   }
 
+  let promoSubMode = 'goal';
+  let gachaData = null;
+
+  async function loadAndRenderGacha(mode) {
+    const wrap = $('#gachaWrap');
+    if (!wrap) return;
+    try {
+      const data = await apiFetch(`api/gacha?month=${encodeURIComponent(currentMonth)}`, { method: 'GET' });
+      gachaData = data;
+      renderGacha(mode);
+    } catch (e) {
+      wrap.innerHTML = `<div class="card"><div class="empty">${esc(e.message)}</div></div>`;
+    }
+  }
+
+  function renderGacha(mode) {
+    const wrap = $('#gachaWrap');
+    if (!wrap) return;
+    const isOwner = mode === 'owner';
+    const d = gachaData || { board: null, myTickets: { earned: 0, used: 0, remaining: 0 }, staffTickets: [], draws: [] };
+    const b = d.board;
+    const tk = d.myTickets || { earned: 0, used: 0, remaining: 0 };
+
+    const headerTicket = isOwner
+      ? `<div style="font-size:12px;color:#E5C878;font-weight:700;">직원별 개통 1건 = 기회 +1회</div>`
+      : `<div style="display:flex;align-items:center;gap:8px;">
+          <span style="font-size:12px;color:var(--quiet);">내 기회</span>
+          <span style="font-size:20px;font-weight:900;color:#E5C878;font-variant-numeric:tabular-nums;">🎟️ ${tk.remaining}회</span>
+          <span style="font-size:10.5px;color:var(--quiet);">(적립 ${tk.earned} · 사용 ${tk.used})</span>
+        </div>`;
+
+    if (!b) {
+      wrap.innerHTML = `
+        <div class="card" style="padding:18px 14px;border:1px solid rgba(229,200,120,0.28);text-align:center;">
+          <div style="font-size:32px;margin-bottom:6px;">🎟️</div>
+          <div style="font-size:15px;font-weight:800;color:#F8F4E8;margin-bottom:5px;">문방구 추억의 뽑기판</div>
+          <div style="font-size:12.5px;color:var(--quiet);margin-bottom:14px;">${isOwner ? '아직 이번 달 뽑기판이 없어요. 등수·상품·칸 수를 정해서 열어 보세요!' : '대표님이 뽑기판을 준비 중이에요.'}</div>
+          ${isOwner ? `<button type="button" class="btn btn-key" id="createGachaBtn" style="width:100%;">+ 새 뽑기판 만들기</button>` : ''}
+        </div>`;
+      if (isOwner) $('#createGachaBtn')?.addEventListener('click', openGachaCreateSheet);
+      return;
+    }
+
+    const cols = b.totalSlots <= 20 ? 5 : (b.totalSlots <= 36 ? 5 : 6);
+    const prizePills = (b.prizes || []).map((pr) => {
+      const isDud = pr.rank === '꽝';
+      return `<span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;font-weight:700;padding:4px 9px;border-radius:999px;background:${isDud ? 'rgba(255,255,255,0.06)' : 'rgba(229,200,120,0.14)'};border:1px solid ${isDud ? 'rgba(255,255,255,0.1)' : 'rgba(229,200,120,0.38)'};color:${isDud ? '#9CA3AF' : '#F5E1A4'};">${esc(pr.rank)} ${esc(pr.label)} <b style="color:${pr.remaining>0?'#FFFFFF':'#6B7280'};">${pr.remaining}/${pr.total}</b></span>`;
+    }).join('');
+
+    const slotsHtml = (b.slots || []).map((sl) => {
+      if (!sl.opened) {
+        return `<button type="button" class="gacha-slot-unopened" data-draw-slot="${sl.slotNo}" aria-label="${sl.slotNo}번 뽑기"><span>${sl.slotNo}</span><span style="font-size:8.5px;color:rgba(229,200,120,0.7);font-weight:700;margin-top:1px;">뜯기</span></button>`;
+      }
+      const cls = sl.rank.startsWith('1') ? 'win-1' : (sl.rank.startsWith('2') ? 'win-2' : (sl.rank.startsWith('3') ? 'win-3' : ''));
+      const rkCol = sl.rank.startsWith('1') ? '#F5E1A4' : (sl.rank === '꽝' ? '#6B7280' : '#86EFAC');
+      return `<div class="gacha-slot-opened ${cls}"><div style="font-size:10px;font-weight:900;color:${rkCol};line-height:1.1;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${esc(sl.rank)}</div><div style="font-size:8.5px;color:var(--quiet);line-height:1.1;margin-top:2px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;">${esc(sl.staffName)}</div></div>`;
+    }).join('');
+
+    const recentHtml = (d.draws || []).length ? d.draws.slice(0, 12).map((dr) => `
+      <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;padding:8px 10px;border-radius:10px;background:var(--fill);font-size:12px;">
+        <div style="min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">
+          <b style="color:${dr.rank==='꽝'?'var(--quiet)':'#F5E1A4'};">${esc(dr.rank)}</b> · ${esc(dr.label)} <span style="color:var(--quiet);">(#${dr.slotNo})</span>
+        </div>
+        <div style="flex-shrink:0;font-size:11px;color:var(--quiet);"><b style="color:var(--text);">${esc(dr.staffName)}</b> · ${esc((dr.drawnAt||'').slice(5,16))}</div>
+      </div>`).join('') : `<div class="empty" style="padding:10px;">아직 아무도 뽑지 않았어요. 첫 번호를 뜯어 보세요!</div>`;
+
+    const ownerTicketsHtml = (isOwner && (d.staffTickets || []).length) ? `
+      <div class="card" style="padding:12px;margin-top:10px;">
+        <div style="font-size:13px;font-weight:800;margin-bottom:8px;">👥 직원별 뽑기 기회 (${esc(currentMonth.replace('-','.'))})</div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;">
+          ${d.staffTickets.map((st) => `<span style="font-size:11px;padding:4px 8px;border-radius:8px;background:var(--fill);color:var(--text);"><b>${esc(st.name)}</b> <span style="color:#E5C878;">남음 ${st.remaining}</span> <span style="color:var(--quiet);">(개통 ${st.earned})</span></span>`).join('')}
+        </div>
+      </div>` : '';
+
+    wrap.innerHTML = `
+      <div class="card" style="padding:14px 12px;border:1px solid rgba(229,200,120,0.34);background:linear-gradient(180deg,rgba(229,200,120,0.08),#15171C 38%);">
+        <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:8px;margin-bottom:8px;">
+          <div style="min-width:0;">
+            <div style="font-size:16px;font-weight:900;color:#F8F4E8;letter-spacing:-0.02em;">🎟️ ${esc(b.title)}</div>
+            <div style="margin-top:3px;">${headerTicket}</div>
+          </div>
+          <div style="display:flex;gap:5px;flex-shrink:0;">
+            ${isOwner ? `<button type="button" class="edit-pill" id="createGachaBtn">새 판</button><button type="button" class="edit-pill" id="delGachaBtn" style="color:#f87171;border-color:rgba(248,113,113,0.4);">삭제</button>` : ''}
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:10px;">${prizePills}</div>
+        <div style="font-size:11px;color:var(--quiet);margin-bottom:8px;">남은 칸 <b style="color:#E5C878;">${b.remainingSlots}</b> / ${b.totalSlots}칸 · 원하는 번호를 직접 눌러 종이를 뜯으세요!</div>
+        <div style="display:grid;grid-template-columns:repeat(${cols},minmax(0,1fr));gap:6px;">${slotsHtml}</div>
+      </div>
+      <div class="card" style="padding:12px;margin-top:10px;">
+        <div style="font-size:13px;font-weight:800;margin-bottom:8px;">🎉 최근 뽑기 결과</div>
+        <div style="display:flex;flex-direction:column;gap:5px;">${recentHtml}</div>
+      </div>
+      ${ownerTicketsHtml}
+    `;
+
+    if (isOwner) {
+      $('#createGachaBtn')?.addEventListener('click', openGachaCreateSheet);
+      $('#delGachaBtn')?.addEventListener('click', async () => {
+        try {
+          await apiFetch(`api/gacha/board/${encodeURIComponent(b.id)}`, { method: 'DELETE' });
+          toast('뽑기판을 삭제했어요');
+          await loadAndRenderGacha(mode);
+        } catch (e) { toast(e.message); }
+      });
+    }
+
+    $$('[data-draw-slot]').forEach((btn) => btn.addEventListener('click', async () => {
+      const slotNo = Number(btn.dataset.drawSlot);
+      if (isOwner) {
+        toast('직원 계정에서 개통 1건당 기회 1회로 직접 뽑을 수 있어요!');
+        return;
+      }
+      if (tk.remaining <= 0) {
+        toast('남은 뽑기 기회가 없어요! 개통 건을 입력하면 +1회 추가돼요.');
+        return;
+      }
+      btn.disabled = true;
+      try {
+        const res = await apiFetch('api/gacha/draw', {
+          method: 'POST',
+          body: JSON.stringify({ boardId: b.id, slotNo }),
+        });
+        const isWin = res.rank !== '꽝';
+        openSheet(`
+          <div style="text-align:center;padding:18px 8px 10px;animation:ripOpen 0.45s cubic-bezier(0.22,1,0.36,1);">
+            <div style="font-size:12px;font-weight:700;color:#E5C878;margin-bottom:6px;">#${res.slotNo}번 종이를 뜯었어요!</div>
+            <div style="font-size:44px;margin-bottom:6px;">${isWin ? '🎉' : '😢'}</div>
+            <div style="font-size:28px;font-weight:900;color:${isWin ? '#F5E1A4' : '#9CA3AF'};line-height:1.15;">${esc(res.rank)}</div>
+            <div style="font-size:17px;font-weight:800;color:var(--text);margin-top:6px;">${esc(res.label)}</div>
+            <div style="font-size:12px;color:var(--quiet);margin-top:10px;">남은 기회: <b style="color:#E5C878;">${res.remaining}회</b></div>
+            <button type="button" class="btn btn-key" id="closeSheetBtn" style="width:100%;margin-top:16px;">확인</button>
+          </div>
+        `);
+        $('#closeSheetBtn').addEventListener('click', closeSheet);
+        await loadAndRenderGacha(mode);
+      } catch (e) {
+        toast(e.message);
+        btn.disabled = false;
+      }
+    }));
+  }
+
+  function openGachaCreateSheet() {
+    openSheet(`
+      <div class="sheet-head"><h3>🎟️ 새 문방구 뽑기판 만들기</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+      <div class="field"><label for="gbTitle">뽑기판 제목</label><input class="input" id="gbTitle" value="${esc(currentMonth.slice(5))}월 개통 추억의 뽑기판"></div>
+      <div class="form-grid-2">
+        <div class="field"><label for="gbMonth">적용 월</label><input class="input" id="gbMonth" type="month" value="${esc(currentMonth)}"></div>
+        <div class="field"><label for="gbTotal">총 칸 수 (10~100)</label><input class="input" id="gbTotal" type="number" min="10" max="100" value="30"></div>
+      </div>
+      <div class="field"><label>등수 · 상품 · 개수 (남은 칸은 자동 꽝 채움)</label>
+        <div style="display:flex;flex-direction:column;gap:6px;" id="gbPrizeRows">
+          <div style="display:grid;grid-template-columns:64px 1fr 56px;gap:6px;"><input class="input gp-rk" value="1등"><input class="input gp-lb" value="현금 10만원"><input class="input gp-cnt" type="number" value="1"></div>
+          <div style="display:grid;grid-template-columns:64px 1fr 56px;gap:6px;"><input class="input gp-rk" value="2등"><input class="input gp-lb" value="치킨 기프티콘"><input class="input gp-cnt" type="number" value="2"></div>
+          <div style="display:grid;grid-template-columns:64px 1fr 56px;gap:6px;"><input class="input gp-rk" value="3등"><input class="input gp-lb" value="스타벅스 쿠폰"><input class="input gp-cnt" type="number" value="5"></div>
+          <div style="display:grid;grid-template-columns:64px 1fr 56px;gap:6px;"><input class="input gp-rk" value="4등"><input class="input gp-lb" value="편의점 3천원"><input class="input gp-cnt" type="number" value="7"></div>
+        </div>
+      </div>
+      <button type="button" class="btn btn-key" id="gbSaveBtn" style="width:100%;margin-top:8px;">뽑기판 오픈하기</button>
+    `);
+    $('#closeSheetBtn').addEventListener('click', closeSheet);
+    $('#gbSaveBtn').addEventListener('click', async () => {
+      const rks = $$('.gp-rk'), lbs = $$('.gp-lb'), cnts = $$('.gp-cnt');
+      const prizes = [];
+      for (let i = 0; i < rks.length; i++) {
+        const rank = rks[i].value.trim();
+        const label = lbs[i].value.trim();
+        const count = Number(cnts[i].value || 0);
+        if (rank && count > 0) prizes.push({ rank, label, count });
+      }
+      try {
+        await apiFetch('api/gacha/board', {
+          method: 'POST',
+          body: JSON.stringify({
+            title: $('#gbTitle').value.trim(),
+            month: $('#gbMonth').value || currentMonth,
+            totalSlots: Number($('#gbTotal').value || 30),
+            prizes,
+          }),
+        });
+        closeSheet();
+        toast('새 뽑기판이 열렸어요! 🎉');
+        await loadAndRenderGacha(effectiveMode());
+      } catch (e) { toast(e.message); }
+    });
+  }
+
   let promoBranchFilter = '전체';
   function renderPromotions(mode) {
     const wrap = $('#promoCardWrap');
@@ -3086,6 +3311,14 @@
       });
     } catch (e) { toast(e.message); }
   }
+  $$('#promoModeChips .chip').forEach((ch) => ch.addEventListener('click', () => {
+    promoSubMode = ch.dataset.pmode;
+    $$('#promoModeChips .chip').forEach((x) => x.classList.toggle('active', x === ch));
+    $('#promoCardWrap').style.display = promoSubMode === 'goal' ? 'block' : 'none';
+    $('#gachaWrap').style.display = promoSubMode === 'gacha' ? 'block' : 'none';
+    if (promoSubMode === 'gacha') loadAndRenderGacha(effectiveMode());
+    else renderPromotions(effectiveMode());
+  }));
   $('#manageMgrRoomBtn')?.addEventListener('click', openManagerInviteSheet);
   $$('#chatChannelChips .chip').forEach((ch) => ch.addEventListener('click', () => {
     chatChannel = ch.dataset.ch;

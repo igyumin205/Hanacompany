@@ -233,6 +233,26 @@ def init_db():
                 sort_order INTEGER NOT NULL DEFAULT 0,
                 updated_at TEXT NOT NULL DEFAULT ''
             );
+            CREATE TABLE IF NOT EXISTS gacha_boards (
+                id TEXT PRIMARY KEY,
+                month TEXT NOT NULL,
+                title TEXT NOT NULL,
+                total_slots INTEGER NOT NULL DEFAULT 30,
+                prizes_json TEXT NOT NULL DEFAULT '[]',
+                slots_json TEXT NOT NULL DEFAULT '[]',
+                created_at TEXT NOT NULL DEFAULT ''
+            );
+            CREATE TABLE IF NOT EXISTS gacha_draws (
+                board_id TEXT NOT NULL,
+                slot_no INTEGER NOT NULL,
+                month TEXT NOT NULL,
+                staff_id TEXT NOT NULL,
+                staff_name TEXT NOT NULL,
+                rank TEXT NOT NULL,
+                label TEXT NOT NULL,
+                drawn_at TEXT NOT NULL,
+                PRIMARY KEY (board_id, slot_no)
+            );
             """
         )
         # Lightweight migration for DBs created before pnl_branch.tax / .payback existed
@@ -1269,6 +1289,243 @@ def api_promotion_delete(pid):
         conn.execute("DELETE FROM promotions WHERE id=?", (pid,))
         conn.commit()
         return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+def _gacha_member_tickets(conn, month, staff_id, staff_name):
+    row_e = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM daily_closes WHERE month=? AND (created_by=? OR seller=?)",
+        (month, staff_id, staff_name),
+    ).fetchone()
+    row_u = conn.execute(
+        "SELECT COUNT(*) AS cnt FROM gacha_draws WHERE month=? AND staff_id=?",
+        (month, staff_id),
+    ).fetchone()
+    earned = int(row_e["cnt"] or 0)
+    used = int(row_u["cnt"] or 0)
+    return earned, used, max(0, earned - used)
+
+
+@app.get("/api/gacha")
+def api_gacha_get():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if role not in ("owner", "member") or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    month = str(request.args.get("month", "")).strip() or today_kst()[:7]
+    conn = get_conn()
+    try:
+        board = conn.execute(
+            "SELECT * FROM gacha_boards WHERE month=? ORDER BY created_at DESC, id DESC LIMIT 1",
+            (month,),
+        ).fetchone()
+        my_tickets = {"earned": 0, "used": 0, "remaining": 0}
+        if role == "member":
+            me = conn.execute("SELECT id, name FROM staff WHERE id=?", (user_id,)).fetchone()
+            if me:
+                e, u, r = _gacha_member_tickets(conn, month, me["id"], me["name"])
+                my_tickets = {"earned": e, "used": u, "remaining": r}
+
+        staff_tickets = []
+        if role == "owner":
+            for s in conn.execute("SELECT id, name FROM staff ORDER BY sort_order ASC, id ASC").fetchall():
+                e, u, r = _gacha_member_tickets(conn, month, s["id"], s["name"])
+                staff_tickets.append({"id": s["id"], "name": s["name"], "earned": e, "used": u, "remaining": r})
+
+        if not board:
+            return jsonify(ok=True, month=month, board=None, myTickets=my_tickets, staffTickets=staff_tickets, draws=[])
+
+        prizes = json.loads(board["prizes_json"] or "[]")
+        draw_rows = conn.execute(
+            "SELECT * FROM gacha_draws WHERE board_id=? ORDER BY drawn_at DESC, slot_no DESC",
+            (board["id"],),
+        ).fetchall()
+        draw_map = {int(r["slot_no"]): r for r in draw_rows}
+        total = int(board["total_slots"] or 0)
+
+        # NEVER reveal unopened slot prizes to clients!
+        slots_out = []
+        for n in range(1, total + 1):
+            dr = draw_map.get(n)
+            if dr:
+                slots_out.append({
+                    "slotNo": n,
+                    "opened": True,
+                    "rank": dr["rank"],
+                    "label": dr["label"],
+                    "staffName": dr["staff_name"],
+                    "drawnAt": dr["drawn_at"],
+                })
+            else:
+                slots_out.append({"slotNo": n, "opened": False})
+
+        # Prize remaining summary (counts only, not slot positions)
+        opened_rank_counts = {}
+        for dr in draw_rows:
+            k = (dr["rank"], dr["label"])
+            opened_rank_counts[k] = opened_rank_counts.get(k, 0) + 1
+        prize_summary = []
+        for pr in prizes:
+            rk = str(pr.get("rank", "")).strip()
+            lb = str(pr.get("label", "")).strip()
+            cnt = int(pr.get("count", 0))
+            used_cnt = opened_rank_counts.get((rk, lb), 0)
+            prize_summary.append({
+                "rank": rk,
+                "label": lb,
+                "total": cnt,
+                "remaining": max(0, cnt - used_cnt),
+            })
+
+        draws_out = [
+            {
+                "slotNo": int(r["slot_no"]),
+                "staffName": r["staff_name"],
+                "rank": r["rank"],
+                "label": r["label"],
+                "drawnAt": r["drawn_at"],
+            }
+            for r in draw_rows[:30]
+        ]
+
+        return jsonify(
+            ok=True,
+            month=month,
+            board={
+                "id": board["id"],
+                "month": board["month"],
+                "title": board["title"],
+                "totalSlots": total,
+                "openedCount": len(draw_rows),
+                "remainingSlots": max(0, total - len(draw_rows)),
+                "prizes": prize_summary,
+                "slots": slots_out,
+                "createdAt": board["created_at"],
+            },
+            myTickets=my_tickets,
+            staffTickets=staff_tickets,
+            draws=draws_out,
+        )
+    finally:
+        conn.close()
+
+
+@app.post("/api/gacha/board")
+def api_gacha_board_create():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 뽑기판을 만들 수 있습니다."), 403
+    init_db()
+    d = request.get_json(silent=True) or {}
+    title = str(d.get("title", "")).strip() or "문방구 추억의 뽑기판"
+    month = str(d.get("month", "")).strip() or today_kst()[:7]
+    total_slots = max(5, min(100, _to_int(d.get("totalSlots", 30), 30)))
+    raw_prizes = d.get("prizes", [])
+    if not isinstance(raw_prizes, list):
+        raw_prizes = []
+
+    pool = []
+    prizes_clean = []
+    for pr in raw_prizes:
+        if not isinstance(pr, dict):
+            continue
+        rk = str(pr.get("rank", "")).strip()
+        lb = str(pr.get("label", "")).strip()
+        cnt = max(0, _to_int(pr.get("count", 0)))
+        if not rk or cnt <= 0:
+            continue
+        if len(pool) + cnt > total_slots:
+            cnt = max(0, total_slots - len(pool))
+        if cnt <= 0:
+            continue
+        prizes_clean.append({"rank": rk, "label": lb or rk, "count": cnt})
+        for _ in range(cnt):
+            pool.append({"rank": rk, "label": lb or rk})
+
+    if len(pool) < total_slots:
+        miss = total_slots - len(pool)
+        prizes_clean.append({"rank": "꽝", "label": "다음 기회에!", "count": miss})
+        for _ in range(miss):
+            pool.append({"rank": "꽝", "label": "다음 기회에!"})
+
+    rng = secrets.SystemRandom()
+    rng.shuffle(pool)
+
+    bid = "gb_" + secrets.token_hex(4)
+    ts = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO gacha_boards (id, month, title, total_slots, prizes_json, slots_json, created_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?)""",
+            (bid, month, title, total_slots, json.dumps(prizes_clean, ensure_ascii=False), json.dumps(pool, ensure_ascii=False), ts),
+        )
+        conn.commit()
+        return jsonify(ok=True, id=bid)
+    finally:
+        conn.close()
+
+
+@app.delete("/api/gacha/board/<bid>")
+def api_gacha_board_delete(bid):
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 뽑기판을 삭제할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        conn.execute("DELETE FROM gacha_draws WHERE board_id=?", (bid,))
+        conn.execute("DELETE FROM gacha_boards WHERE id=?", (bid,))
+        conn.commit()
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@app.post("/api/gacha/draw")
+def api_gacha_draw():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if role != "member" or not user_id:
+        return jsonify(ok=False, error="개통 실적을 올린 직원 계정으로 직접 뽑을 수 있어요."), 403
+    d = request.get_json(silent=True) or {}
+    bid = str(d.get("boardId", "")).strip()
+    slot_no = _to_int(d.get("slotNo", 0))
+    conn = get_conn()
+    try:
+        me = conn.execute("SELECT id, name FROM staff WHERE id=?", (user_id,)).fetchone()
+        if not me:
+            return jsonify(ok=False, error="직원 정보를 찾을 수 없습니다."), 401
+        board = conn.execute("SELECT * FROM gacha_boards WHERE id=?", (bid,)).fetchone()
+        if not board:
+            return jsonify(ok=False, error="진행 중인 뽑기판을 찾을 수 없습니다."), 404
+        total = int(board["total_slots"] or 0)
+        if slot_no < 1 or slot_no > total:
+            return jsonify(ok=False, error="올바른 번호를 선택해 주세요."), 400
+        month = board["month"]
+        earned, used, remaining = _gacha_member_tickets(conn, month, me["id"], me["name"])
+        if remaining <= 0:
+            return jsonify(ok=False, error="남은 뽑기 기회가 없어요. 개통 건을 입력하면 기회 1회가 추가됩니다!"), 400
+        exists = conn.execute(
+            "SELECT 1 FROM gacha_draws WHERE board_id=? AND slot_no=?",
+            (bid, slot_no),
+        ).fetchone()
+        if exists:
+            return jsonify(ok=False, error="이미 다른 직원이 뽑은 번호예요!"), 409
+
+        slots = json.loads(board["slots_json"] or "[]")
+        prize = slots[slot_no - 1]
+        rk = str(prize.get("rank", "꽝"))
+        lb = str(prize.get("label", "다음 기회에!"))
+        ts = datetime.datetime.now(KST).strftime("%Y-%m-%d %H:%M")
+        conn.execute(
+            """INSERT INTO gacha_draws (board_id, slot_no, month, staff_id, staff_name, rank, label, drawn_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?)""",
+            (bid, slot_no, month, me["id"], me["name"], rk, lb, ts),
+        )
+        conn.commit()
+        return jsonify(ok=True, slotNo=slot_no, rank=rk, label=lb, staffName=me["name"], remaining=remaining - 1)
     finally:
         conn.close()
 
