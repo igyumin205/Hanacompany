@@ -1917,7 +1917,7 @@
 
   function openStaffSheet(staffId) {
     const existing = staffId ? state.staff.find((x) => x.id === staffId) : null;
-    const s = existing || { id: '', name: '', role: '', base: 2500000, incType: 'rate', incRate: 5, incPerDeal: 0, taxRate: 3.3, phone: '', memo: '' };
+    const s = existing || { id: '', name: '', role: '', base: 0, incType: 'none', incRate: 0, incPerDeal: 0, taxRate: 3.3, phone: '', memo: '' };
     openSheet(`
       <div class="sheet-head">
         <h3>${existing ? '직원 정보 수정' : '새 직원 등록'}</h3>
@@ -1934,10 +1934,7 @@
       <div class="field">
         <label for="sIncType">인센티브 계산 방식</label>
         <select class="select" id="sIncType">
-          <option value="rate" ${s.incType === 'rate' ? 'selected' : ''}>매출 비율 (%)</option>
-          <option value="per_deal" ${s.incType === 'per_deal' ? 'selected' : ''}>건당 고정액 (원)</option>
-          <option value="combo" ${s.incType === 'combo' ? 'selected' : ''}>매출 비율 + 건당 혼합</option>
-          <option value="none" ${s.incType === 'none' ? 'selected' : ''}>인센티브 없음 (고정급)</option>
+          <option value="none" selected>인센티브 없음</option>
         </select>
       </div>
       <div class="grid-2">
