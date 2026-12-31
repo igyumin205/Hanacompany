@@ -169,28 +169,29 @@
   .hero-total { font-size: 34px; font-weight: 700; line-height: 1.1; letter-spacing: -0.02em; margin: 0; }
   .hero-total small { font-size: 18px; font-weight: 500; color: rgba(255,255,255,0.74); margin-left: 3px; }
   .hero-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-top: 16px; }
-  .hero-stat { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-inner); padding: 10px 12px; min-width: 0; }
+  .hero-stat { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-inner); padding: 11px 10px; min-width: 0; text-align: center; }
   .hero-stat span { display: block; font-size: 11px; color: rgba(255,255,255,0.68); margin-bottom: 3px; }
   .hero-stat strong { display: block; font-size: 14px; font-weight: 600; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
-  .hero-actions { display: flex; gap: 8px; margin-top: 14px; flex-wrap: wrap; }
+  .hero-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
   .hero-btn {
     appearance: none; border: 0; background: #FFFFFF; color: #111214;
-    min-height: 44px; padding: 0 14px; border-radius: 12px;
-    font: inherit; font-size: 13px; font-weight: 600;
-    display: inline-flex; align-items: center; gap: 6px; cursor: pointer; text-decoration: none;
+    min-height: 44px; padding: 0 12px; border-radius: 12px; width: 100%;
+    font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap;
+    display: inline-flex; align-items: center; justify-content: center; gap: 6px; cursor: pointer; text-decoration: none;
   }
-  .hero-btn-ghost { background: rgba(255,255,255,0.16); color: #FFFFFF; }
+  .hero-btn-ghost { background: rgba(255,255,255,0.14); color: #FFFFFF; border: 1px solid rgba(255,255,255,0.12); }
   .section-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin: 4px 0 10px; }
   .section-head h2 { margin: 0; font-size: 16px; font-weight: 700; letter-spacing: -0.01em; }
   .section-head span { font-size: 13px; color: var(--quiet); }
   .chips { display: flex; gap: 6px; overflow-x: auto; padding-bottom: 2px; margin-bottom: 12px; min-width: 0; scrollbar-width: none; }
   .chips::-webkit-scrollbar { display: none; }
   .chip {
-    appearance: none; border: 0; background: var(--card); color: var(--quiet);
-    min-height: 44px; padding: 0 14px; border-radius: 999px;
+    appearance: none; border: 1px solid rgba(255,255,255,0.08); background: var(--card); color: var(--quiet);
+    min-height: 42px; padding: 0 14px; border-radius: 999px;
     font: inherit; font-size: 13px; font-weight: 600; white-space: nowrap; cursor: pointer; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
   }
-  .chip.active { background: var(--key); color: var(--on-key); }
+  .chip.active { background: #1B1D23; color: #E5C878; border: 1px solid rgba(229, 200, 120, 0.48); }
   .list { display: flex; flex-direction: column; gap: 6px; }
   .row-tap {
     display: flex; align-items: center; justify-content: space-between; gap: 12px;
