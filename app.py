@@ -232,6 +232,12 @@ def init_db():
         meet_cols = [r[1] for r in conn.execute("PRAGMA table_info(meetings)").fetchall()]
         if meet_cols and "image_data" not in meet_cols:
             conn.execute("ALTER TABLE meetings ADD COLUMN image_data TEXT NOT NULL DEFAULT ''")
+        # Safe migration for extra_subsidy (추가지원금) & dealer_subsidy (유통망지원금)
+        dc_cols = [r[1] for r in conn.execute("PRAGMA table_info(daily_closes)").fetchall()]
+        if dc_cols and "extra_subsidy" not in dc_cols:
+            conn.execute("ALTER TABLE daily_closes ADD COLUMN extra_subsidy INTEGER NOT NULL DEFAULT 0")
+        if dc_cols and "dealer_subsidy" not in dc_cols:
+            conn.execute("ALTER TABLE daily_closes ADD COLUMN dealer_subsidy INTEGER NOT NULL DEFAULT 0")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -392,6 +398,8 @@ def dc_to_dict(r):
         "grade": r["grade"],
         "quickFee": r["quick_fee"],
         "nextPay": r["next_pay"],
+        "extraSubsidy": (r["extra_subsidy"] if "extra_subsidy" in r.keys() else 0) or 0,
+        "dealerSubsidy": (r["dealer_subsidy"] if "dealer_subsidy" in r.keys() else 0) or 0,
         "gross": r["gross"],
         "afterTax": r["after_tax"],
         "finalSum": r["final_sum"],
@@ -1249,12 +1257,15 @@ def api_daily_close_save():
                 return jsonify(ok=False, error="본인이 입력한 일마감 건만 수정할 수 있습니다."), 403
 
         usim, rb, extra, free, addon, cash, used_phone, grade, quick_fee, next_pay, gross, after_tax, final_sum = calc_daily_close(d)
+        extra_subsidy = _to_int(d.get("extraSubsidy", 0))
+        dealer_subsidy = _to_int(d.get("dealerSubsidy", 0))
+        final_sum = final_sum + extra_subsidy + dealer_subsidy
         conn.execute(
             """INSERT INTO daily_closes (
                  id, month, date, branch, seller, vendor, contract_type, customer, carrier,
                  model, plan, join_type, usim, rb, extra, free, addon, cash, used_phone,
-                 grade, quick_fee, next_pay, gross, after_tax, final_sum, memo, created_by
-               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+                 grade, quick_fee, next_pay, extra_subsidy, dealer_subsidy, gross, after_tax, final_sum, memo, created_by
+               ) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
                ON CONFLICT(id) DO UPDATE SET
                  month=excluded.month, date=excluded.date, branch=excluded.branch,
                  seller=excluded.seller, vendor=excluded.vendor, contract_type=excluded.contract_type,
@@ -1262,8 +1273,9 @@ def api_daily_close_save():
                  plan=excluded.plan, join_type=excluded.join_type, usim=excluded.usim,
                  rb=excluded.rb, extra=excluded.extra, free=excluded.free, addon=excluded.addon,
                  cash=excluded.cash, used_phone=excluded.used_phone, grade=excluded.grade,
-                 quick_fee=excluded.quick_fee, next_pay=excluded.next_pay, gross=excluded.gross,
-                 after_tax=excluded.after_tax, final_sum=excluded.final_sum, memo=excluded.memo""",
+                 quick_fee=excluded.quick_fee, next_pay=excluded.next_pay,
+                 extra_subsidy=excluded.extra_subsidy, dealer_subsidy=excluded.dealer_subsidy,
+                 gross=excluded.gross, after_tax=excluded.after_tax, final_sum=excluded.final_sum, memo=excluded.memo""",
             (
                 dcid,
                 month,
@@ -1278,6 +1290,7 @@ def api_daily_close_save():
                 str(d.get("plan", "")).strip(),
                 str(d.get("joinType", "기기변경")).strip(),
                 usim, rb, extra, free, addon, cash, used_phone, grade, quick_fee, next_pay,
+                extra_subsidy, dealer_subsidy,
                 gross, after_tax, final_sum,
                 str(d.get("memo", "")).strip(),
                 user_id,

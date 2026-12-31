@@ -1355,6 +1355,10 @@
         <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}"></div>
         <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
       </div>
+      <div class="grid-2">
+        <div class="field"><label for="dcExtraSub">추가지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcExtraSub" type="text" inputmode="text" value="${d.extraSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcExtraSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
+        <div class="field"><label for="dcDealerSub">유통망지원금 (원, ±합산/차감)</label><div style="display:flex;gap:6px;"><input class="input" id="dcDealerSub" type="text" inputmode="text" value="${d.dealerSubsidy || 0}" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcDealerSub" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
+      </div>
       <div class="field"><label for="dcBank">페이백 계좌 (익월대납 입력 시 페이백 정리로 자동 연결)</label><input class="input" id="dcBank" value="${esc(d.bankAccount || '')}" placeholder="예: 국민은행 123456-78-901234"></div>
       <div class="field"><label for="dcMemo">특이사항 메모</label><input class="input" id="dcMemo" value="${esc(d.memo)}" placeholder="결합·요금제 변경 약속 등"></div>
       <div class="calc-box" id="dcCalcPreview"></div>
@@ -1386,6 +1390,8 @@
       grade: Number(String($('#dcGrade').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       quickFee: Number(String($('#dcQuick').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       nextPay: Number(String($('#dcNext').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      extraSubsidy: Number(String($('#dcExtraSub').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
+      dealerSubsidy: Number(String($('#dcDealerSub').value || '').replace(/,/g, '').replace(/[−–—]/g, '-').trim()) || 0,
       bankAccount: $('#dcBank').value.trim(),
       memo: $('#dcMemo').value.trim()
     });
@@ -1403,14 +1409,15 @@
       const v = readDc();
       const gross = v.usim + v.rb + v.extra + v.free + v.addon;
       const afterTax = gross > 0 ? Math.round(gross * 0.85) : gross;
-      const finalSum = afterTax + v.cash + v.usedPhone - v.grade - v.nextPay;
+      const finalSum = afterTax + v.cash + v.usedPhone - v.grade - v.nextPay + (v.extraSubsidy || 0) + (v.dealerSubsidy || 0);
       $('#dcCalcPreview').innerHTML = `
         <div class="calc-line"><span>총정산 (유심+R/B+추가+프리+부가)</span><strong>${fmt(gross)}원</strong></div>
         <div class="calc-line"><span>세금 뗀 후 (× 85%)</span><strong>${fmt(afterTax)}원</strong></div>
-        <div class="calc-line total"><span>최종 마감정산 (+현금+중고폰-그레이드-익월대납)</span><span>${fmt(finalSum)}원</span></div>`;
+        <div class="calc-line"><span>추가지원금 · 유통망지원금</span><strong>${fmt((v.extraSubsidy || 0) + (v.dealerSubsidy || 0))}원</strong></div>
+        <div class="calc-line total"><span>최종 마감정산</span><span>${fmt(finalSum)}원</span></div>`;
     };
     updDc();
-    ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext'].forEach((id) => $(id).addEventListener('input', updDc));
+    ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext','#dcExtraSub','#dcDealerSub'].forEach((id) => $(id).addEventListener('input', updDc));
     $('#saveDcBtn').addEventListener('click', async () => {
       try {
         await apiFetch('api/daily-close', { method: 'POST', body: JSON.stringify(readDc()) });
