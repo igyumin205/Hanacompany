@@ -489,6 +489,7 @@ def is_owner():
 # Public API paths that do not require a signed-in session.
 PUBLIC_API_PATHS = {
     "/api/load",
+    "/api/health",
     "/api/auth/status",
     "/api/login/owner",
     "/api/login/staff",
@@ -660,6 +661,31 @@ def api_auth_status():
 
 # IMPORTANT: /api/load is delivered to everyone who opens the app.
 # NEVER return salary figures, staff codes, or private notes here!
+@app.get("/api/health")
+def api_health():
+    """Public non-PII storage health endpoint for disk-capacity monitoring."""
+    import shutil
+    db_path = resolve_db_path()
+    db_dir = os.path.dirname(os.path.abspath(db_path)) or "."
+    db_mb = round(os.path.getsize(db_path) / (1024 * 1024), 2) if os.path.exists(db_path) else 0.0
+    try:
+        du = shutil.disk_usage(db_dir)
+        total_mb = round(du.total / (1024 * 1024), 1)
+        used_mb = round(du.used / (1024 * 1024), 1)
+        free_mb = round(du.free / (1024 * 1024), 1)
+        used_pct = round((du.used / du.total) * 100.0, 1) if du.total > 0 else 0.0
+    except Exception:
+        total_mb = used_mb = free_mb = used_pct = 0.0
+    return jsonify(
+        ok=True,
+        dbMb=db_mb,
+        diskTotalMb=total_mb,
+        diskUsedMb=used_mb,
+        diskFreeMb=free_mb,
+        diskUsedPct=used_pct,
+    )
+
+
 @app.get("/api/load")
 def api_load():
     init_db()
