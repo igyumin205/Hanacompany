@@ -564,6 +564,13 @@
           <button type="button" class="chip" data-filter="meeting">미팅</button>
           <button type="button" class="chip" data-filter="booking">예약·일정</button>
         </div>
+        <div class="card" id="dayOffCalCard" style="padding:14px 10px;margin-bottom:12px;">
+          <div class="section-head" style="margin:0 4px 10px;">
+            <h2 style="font-size:15px;">📅 전체 휴무표 달력</h2>
+            <span id="calMonthLabel" style="font-size:12px;color:#E5C878;font-weight:700;"></span>
+          </div>
+          <div id="dayOffCalGrid"></div>
+        </div>
         <div class="section-head">
           <h2>공유 스케줄 · 휴무</h2>
           <span id="schedCountLabel">0건</span>
@@ -2140,8 +2147,66 @@
     });
   }
 
+  function renderDayOffCalendar() {
+    const gridEl = $('#dayOffCalGrid');
+    const lblEl = $('#calMonthLabel');
+    if (!gridEl || !lblEl) return;
+    const [yr, mo] = currentMonth.split('-').map(Number);
+    lblEl.textContent = `${yr}.${String(mo).padStart(2, '0')}`;
+    const firstDay = new Date(yr, mo - 1, 1).getDay();
+    const daysInMonth = new Date(yr, mo, 0).getDate();
+    const offMap = {};
+    (state.schedules || []).forEach((s) => {
+      if (!s.date || !s.date.startsWith(currentMonth)) return;
+      const isOff = s.type === 'off' || String(s.title || '').includes('휴무');
+      if (!isOff) return;
+      const d = Number(s.date.slice(8, 10));
+      if (!offMap[d]) offMap[d] = [];
+      const nm = String(s.staff || s.title || '').replace(/휴무/g, '').trim() || '직원';
+      if (!offMap[d].includes(nm)) offMap[d].push(nm);
+    });
+    const dows = ['일','월','화','수','목','금','토'];
+    let html = `<div style="display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center;">`;
+    dows.forEach((w, i) => {
+      const col = i === 0 ? '#f87171' : i === 6 ? '#60a5fa' : 'var(--quiet)';
+      html += `<div style="font-size:11px;font-weight:700;color:${col};padding-bottom:4px;">${w}</div>`;
+    });
+    for (let b = 0; b < firstDay; b++) html += `<div></div>`;
+    for (let d = 1; d <= daysInMonth; d++) {
+      const names = offMap[d] || [];
+      const hasOff = names.length > 0;
+      const ymd = `${yr}-${String(mo).padStart(2, '0')}-${String(d).padStart(2, '0')}`;
+      const dow = (firstDay + d - 1) % 7;
+      const dCol = dow === 0 ? '#f87171' : dow === 6 ? '#60a5fa' : 'var(--text)';
+      html += `<button type="button" data-cal-day="${ymd}" style="appearance:none;background:${hasOff ? 'rgba(229,200,120,0.14)' : 'var(--fill)'};border:1px solid ${hasOff ? 'rgba(229,200,120,0.42)' : 'transparent'};border-radius:10px;padding:5px 2px;min-height:52px;display:flex;flex-direction:column;align-items:center;gap:2px;cursor:pointer;color:${dCol};min-width:0;">
+        <span style="font-size:11px;font-weight:700;line-height:1;">${d}</span>
+        ${names.slice(0, 2).map((n) => `<span style="font-size:9px;font-weight:700;color:#E5C878;background:rgba(17,18,20,0.75);border-radius:5px;padding:1px 3px;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${esc(n)}</span>`).join('')}
+        ${names.length > 2 ? `<span style="font-size:8.5px;color:#E5C878;">+${names.length - 2}</span>` : ''}
+      </button>`;
+    }
+    html += `</div>`;
+    gridEl.innerHTML = html;
+    $$('[data-cal-day]').forEach((btn) => btn.addEventListener('click', () => {
+      const ymd = btn.dataset.calDay;
+      const dNum = Number(ymd.slice(8, 10));
+      const names = offMap[dNum] || [];
+      openSheet(`
+        <div class="sheet-head"><h3>📅 ${esc(ymd)} 휴무 현황</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+        ${names.length ? `<div style="display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px;">${names.map((n) => `<span class="badge" style="background:rgba(229,200,120,0.18);color:#E5C878;font-size:13px;padding:6px 12px;">${esc(n)} 휴무</span>`).join('')}</div>` : `<div class="empty" style="margin-bottom:12px;">이 날은 등록된 휴무가 없어요.</div>`}
+        <button type="button" class="btn btn-key" id="calAddOffBtn" style="width:100%;">이 날짜에 내 휴무/스케줄 추가</button>
+      `);
+      $('#closeSheetBtn').addEventListener('click', closeSheet);
+      $('#calAddOffBtn').addEventListener('click', () => {
+        closeSheet();
+        if (typeof openDayOffSheet === 'function') openDayOffSheet(ymd);
+        else if (typeof openSchedSheet === 'function') openSchedSheet(null);
+      });
+    }));
+  }
+
   function renderSchedule(mode) {
     renderAttendance(mode);
+    renderDayOffCalendar();
     const list = schedFilter === 'all' ? state.schedules : state.schedules.filter((x) => x.type === schedFilter);
     $('#schedCountLabel').textContent = `${list.length}건`;
     const myName = mode === 'member' ? (state.me?.name || '') : '';
