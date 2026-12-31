@@ -176,7 +176,11 @@
   .hero-stat { background: rgba(255,255,255,0.07); border: 1px solid rgba(255,255,255,0.08); border-radius: var(--radius-inner); padding: 10px 6px; min-width: 0; text-align: center; display: flex; flex-direction: column; justify-content: center; align-items: center; }
   .hero-stat span { display: block; width: 100%; font-size: 10.5px; color: rgba(255,255,255,0.72); margin-bottom: 4px; line-height: 1.25; text-align: center; }
   .hero-stat strong { display: block; width: 100%; font-size: clamp(11px, 3.05vw, 13.5px); font-weight: 700; white-space: nowrap; letter-spacing: -0.02em; text-align: center; }
-  .hero-actions { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+  .btn-row { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .btn-row > * { width: 100%; justify-content: center; text-align: center; }
+  .hero-actions { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+  .hero-actions[style*="display: none"], .hero-actions[style*="display:none"] { display: none !important; }
+  .hero-actions > * { width: 100%; justify-content: center; text-align: center; }
   .hero-btn {
     appearance: none; border: 0; background: #FFFFFF; color: #111214;
     min-height: 44px; padding: 0 12px; border-radius: 12px; width: 100%;
@@ -1543,7 +1547,7 @@
     if (mode === 'owner') {
       $('#ownerPayrollWrap').style.display = 'block';
       $('#memberPayrollWrap').style.display = 'none';
-      $('#ownerHeroActions').style.display = 'flex';
+      $('#ownerHeroActions').style.display = 'grid';
       $('#heroLabelText').textContent = '이번 달 총 실수령 예정액';
 
       let sumBase = 0, sumInc = 0, sumDeduct = 0, sumNet = 0, paidCount = 0;
