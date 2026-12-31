@@ -274,9 +274,9 @@ def seed_samples(conn):
                 return c
 
     staff_rows = [
-        ("st_1", "김민수", "운영 실장", 3000000, "combo", 5.0, 50000, 3.3, "010-0000-0001", "예시: 매출 5% + 건당 5만원 (3.3% 원천징수)", sample_code(), None, 1),
-        ("st_2", "박서연", "예약 매니저", 2400000, "rate", 4.0, 0, 3.3, "010-0000-0002", "예시: 담당 매출 4% 인센티브", sample_code(), None, 2),
-        ("st_3", "이준호", "현지 케어", 1800000, "per_deal", 0.0, 80000, 0.0, "010-0000-0003", "예시: 건당 8만원 정산", sample_code(), None, 3),
+        ("st_1", "김민수", "운영 실장", 0, "combo", 5.0, 50000, 3.3, "010-0000-0001", "예시: 매출 5% + 건당 5만원 (3.3% 원천징수)", sample_code(), None, 1),
+        ("st_2", "박서연", "예약 매니저", 0, "rate", 4.0, 0, 3.3, "010-0000-0002", "예시: 담당 매출 4% 인센티브", sample_code(), None, 2),
+        ("st_3", "이준호", "현지 케어", 0, "per_deal", 0.0, 80000, 0.0, "010-0000-0003", "예시: 건당 8만원 정산", sample_code(), None, 3),
     ]
     conn.executemany(
         """INSERT INTO staff (id, name, role, base, inc_type, inc_rate, inc_per_deal, tax_rate, phone, memo, claim_code, bound_user, sort_order)
