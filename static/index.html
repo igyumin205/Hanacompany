@@ -372,7 +372,19 @@
   .section-head span { white-space: nowrap; }
   .card { overflow: hidden; }
   .row-tap { align-items: center; }
-  .row-right { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right; }
+  /* === Pixel-perfect center fix: remove invisible SVG spacer + clean 2-row mobile header === */
+  .hero-btn .glyph, .icon-btn .glyph, .btn .glyph, #monthNav .glyph { display: none !important; }
+  .hero-btn, .icon-btn, .btn, .btn-sm { gap: 0 !important; padding: 0 10px !important; text-align: center !important; justify-content: center !important; align-items: center !important; }
+  .month-nav button::before { font-size: 16px; line-height: 1; }
+  #prevMonthBtn::before, #dcPrevMonthBtn::before, #pnlPrevMonthBtn::before, #pbPrevMonthBtn::before { content: "‹"; }
+  #nextMonthBtn::before, #dcNextMonthBtn::before, #pnlNextMonthBtn::before, #pbNextMonthBtn::before { content: "›"; }
+  @media (max-width: 560px) {
+    .topbar { flex-direction: column !important; align-items: stretch !important; gap: 8px !important; }
+    .brand { justify-content: center !important; }
+    .brand h1 { overflow: visible !important; text-overflow: clip !important; font-size: 18px !important; }
+    .top-actions, .topbar > div:last-child { display: grid !important; grid-auto-flow: column !important; grid-auto-columns: minmax(0, 1fr) !important; gap: 6px !important; width: 100% !important; }
+    .top-actions > *, .topbar > div:last-child > * { width: 100% !important; justify-content: center !important; }
+  }
 </style>
 </head>
 <body>
