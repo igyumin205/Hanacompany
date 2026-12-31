@@ -340,8 +340,39 @@
   .login-tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; background: var(--fill); border-radius: 14px; padding: 4px; margin-bottom: 16px; }
   .login-tab { appearance: none; border: 0; background: transparent; color: var(--quiet); min-height: 42px; border-radius: 10px; font: inherit; font-size: 13px; font-weight: 600; cursor: pointer; }
   .login-tab.active { background: var(--card); color: var(--text); box-shadow: 0 1px 4px rgba(0,0,0,0.10); }
-  .login-err { margin: 12px 0 0; color: var(--red); font-size: 13px; font-weight: 600; line-height: 1.4; }
+  .login-err { margin: 12px 0 0; color: var(--red); font-size: 13px; font-weight: 600; line-height: 1.4; text-align: center; }
   .login-hint { margin-top: 14px; text-align: center; }
+
+  /* === Final unified alignment & polish pass (overrides all earlier rules) === */
+  .topbar { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-bottom: 14px; flex-wrap: nowrap; }
+  .brand { display: flex; align-items: center; gap: 6px; min-width: 0; flex-wrap: nowrap; flex-shrink: 1; }
+  .brand::before { width: 30px; height: 30px; font-size: 11px; flex-shrink: 0; }
+  .brand h1 { margin: 0; font-size: 15.5px; font-weight: 700; letter-spacing: -0.02em; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+  .top-actions, .topbar > div:last-child { display: flex; align-items: center; gap: 5px; flex-shrink: 0; flex-wrap: nowrap; }
+  .icon-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; min-height: 36px; height: 36px; padding: 0 9px; font-size: 11.5px; min-width: auto; border-radius: 10px; }
+  .btn, .btn-sm, .hero-btn, .login-tab, .chip, .badge, .tab-btn { display: inline-flex; align-items: center; justify-content: center; text-align: center; white-space: nowrap; }
+  .tab-btn { flex-direction: column; width: 100%; }
+  .btn-row { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; }
+  .btn-row > * { width: 100%; }
+  .hero-actions { display: grid !important; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 8px; margin-top: 14px; }
+  .hero-actions[style*="display: none"], .hero-actions[style*="display:none"] { display: none !important; }
+  .hero-actions > * { width: 100%; }
+  .hero-top { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin-bottom: 14px; }
+  .hero-label, .hero-total { text-align: center; }
+  .hero-stat { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; padding: 10px 6px; min-width: 0; }
+  .hero-stat span, .hero-stat strong { width: 100%; text-align: center; }
+  .chips { display: flex; justify-content: center; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
+  .prompt-bar { display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; gap: 8px; }
+  .prompt-bar a { width: 100%; justify-content: center; text-align: center; }
+  .banner-note { justify-content: center; text-align: center; }
+  .empty { text-align: center; }
+  .login-tabs button { justify-content: center; text-align: center; }
+  .section-head { display: flex; align-items: center; justify-content: space-between; gap: 8px; margin: 6px 0 10px; }
+  .section-head h2 { white-space: nowrap; }
+  .section-head span { white-space: nowrap; }
+  .card { overflow: hidden; }
+  .row-tap { align-items: center; }
+  .row-right { display: flex; flex-direction: column; align-items: flex-end; justify-content: center; text-align: right; }
 </style>
 </head>
 <body>
