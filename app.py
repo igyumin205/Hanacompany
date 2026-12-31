@@ -17,7 +17,7 @@ app = Flask(__name__, static_folder=None)
 # (restarting the process invalidates sessions).
 app.secret_key = os.environ.get("SECRET_KEY") or secrets.token_hex(32)
 # OWNER_PASSWORD: required for owner login. Never hardcoded here.
-OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD", "")
+OWNER_PASSWORD = os.environ.get("OWNER_PASSWORD", "").strip()
 # Session cookie hardening. On Render (HTTPS) cookies are flagged Secure automatically.
 app.config.update(
     SESSION_COOKIE_HTTPONLY=True,
@@ -509,6 +509,11 @@ def serve_icon_192():
 @app.get("/icon-512.png")
 def serve_icon_512():
     return send_from_directory(STATIC_DIR, "icon-512.png", mimetype="image/png", max_age=86400)
+
+
+@app.get("/hero-banner.png")
+def serve_hero_banner():
+    return send_from_directory(STATIC_DIR, "hero-banner.png", mimetype="image/png", max_age=86400)
 
 
 # ---------------------------------------------------------------------------
