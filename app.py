@@ -1617,6 +1617,64 @@ def _norm_inc_type(v):
     return "none"
 
 
+@app.get("/api/admin/export-json")
+def api_admin_export_json():
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 백업할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        staff_rows = conn.execute("SELECT * FROM staff ORDER BY sort_order ASC, id ASC").fetchall()
+        staff_out = [staff_to_dict(r, include_secret=True) for r in staff_rows]
+        dc_rows = conn.execute("SELECT * FROM daily_closes ORDER BY date DESC, id DESC").fetchall()
+        dc_out = [dc_to_dict(r) for r in dc_rows]
+        pb_rows = conn.execute("SELECT * FROM paybacks ORDER BY date DESC, id DESC").fetchall()
+        pb_out = [
+            {
+                "id": r["id"], "month": r["month"], "date": r["date"], "branch": r["branch"],
+                "customer": r["customer"], "bankAccount": r["bank_account"], "amount": r["amount"],
+                "seller": r["seller"], "paid": bool(r["paid"]), "memo": r["memo"] or "",
+            }
+            for r in pb_rows
+        ]
+        pay_rows = conn.execute("SELECT * FROM payroll ORDER BY month DESC, staff_id ASC").fetchall()
+        pay_out = [
+            {
+                "month": r["month"], "staffId": r["staff_id"], "sales": r["sales"], "deals": r["deals"],
+                "bonus": r["bonus"], "deductExtra": r["deduct_extra"], "paid": bool(r["paid"]), "memo": r["memo"] or "",
+            }
+            for r in pay_rows
+        ]
+        pnl_rows = conn.execute("SELECT * FROM pnl_branch ORDER BY month DESC, branch ASC").fetchall()
+        pnl_out = [dict(r) for r in pnl_rows]
+        sched_rows = conn.execute("SELECT * FROM schedules ORDER BY date DESC, id DESC").fetchall()
+        sched_out = [dict(r) for r in sched_rows]
+        meet_rows = conn.execute("SELECT * FROM meetings ORDER BY date DESC, id DESC").fetchall()
+        meet_out = [dict(r) for r in meet_rows]
+        post_rows = conn.execute("SELECT * FROM posts ORDER BY created_at DESC, id DESC").fetchall()
+        post_out = [dict(r) for r in post_rows]
+        payload = {
+            "exportedAt": today_kst(),
+            "mode": "merge",
+            "staff": staff_out,
+            "dailyCloses": dc_out,
+            "paybacks": pb_out,
+            "payroll": pay_out,
+            "pnl": pnl_out,
+            "schedules": sched_out,
+            "meetings": meet_out,
+            "posts": post_out,
+        }
+        return app.response_class(
+            response=json.dumps(payload, ensure_ascii=False, indent=2),
+            status=200,
+            mimetype="application/json; charset=utf-8",
+            headers={"Content-Disposition": f'attachment; filename="hanacompany-backup-{today_kst()}.json"'},
+        )
+    finally:
+        conn.close()
+
+
 @app.post("/api/admin/import-json")
 def api_admin_import_json():
     if not is_owner():

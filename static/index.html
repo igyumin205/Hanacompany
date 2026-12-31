@@ -538,7 +538,8 @@
       <div id="staffList" class="list"></div>
       <div class="card" style="margin-top:10px;">
         <p class="muted-note">직원은 앱 로그인 화면에서 <b>6자리 코드</b>로 로그인하면 본인 급여만 안전하게 조회할 수 있습니다. 코드를 잃어버렸다면 직원을 눌러 <b>코드 재발급</b>을 해 주세요.</p>
-        <div class="btn-row" style="margin-top:10px;">
+        <div class="btn-row" style="margin-top:10px;grid-template-columns:1fr 1fr;grid-auto-flow:row;">
+          <button type="button" class="btn btn-sm" id="exportJsonBtn" style="background:#E5C878;color:#111214;font-weight:700;">전체 백업 저장</button>
           <button type="button" class="btn btn-sm" id="importJsonBtn">JSON 가져오기</button>
           <button type="button" class="btn btn-sm" id="clearSampleBtn">예시 데이터 비우기</button>
           <button type="button" class="btn btn-sm" id="restoreSampleBtn">예시 다시 채우기</button>
@@ -2450,6 +2451,22 @@
     });
   }
   $('#importJsonBtn').addEventListener('click', openImportSheet);
+  $('#exportJsonBtn').addEventListener('click', async () => {
+    try {
+      const res = await fetch('/api/admin/export-json', { credentials: 'same-origin' });
+      if (!res.ok) { toast('백업 저장 실패'); return; }
+      const blob = await res.blob();
+      const d = new Date();
+      const ymd = `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`;
+      const a = document.createElement('a');
+      a.href = URL.createObjectURL(blob);
+      a.download = `hanacompany-backup-${ymd}.json`;
+      document.body.appendChild(a);
+      a.click();
+      setTimeout(() => { URL.revokeObjectURL(a.href); a.remove(); }, 1000);
+      toast('전체 백업 파일 저장 완료!');
+    } catch (e) { toast('백업 중 오류: ' + e.message); }
+  });
 
   $$('.login-tab').forEach((b) => b.addEventListener('click', () => setLoginTab(b.dataset.loginTab)));
   $('#staffLoginForm').addEventListener('submit', (e) => { e.preventDefault(); submitLogin('staff'); });
