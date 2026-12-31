@@ -221,6 +221,8 @@ def init_db():
             CREATE TABLE IF NOT EXISTS promotions (
                 id TEXT PRIMARY KEY,
                 month TEXT NOT NULL,
+                branch TEXT NOT NULL DEFAULT '전체',
+                metric TEXT NOT NULL DEFAULT 'deals',
                 title TEXT NOT NULL,
                 target_value INTEGER NOT NULL DEFAULT 0,
                 current_value INTEGER NOT NULL DEFAULT 0,
@@ -261,6 +263,12 @@ def init_db():
             conn.execute("ALTER TABLE payroll ADD COLUMN perf_pay INTEGER NOT NULL DEFAULT 0")
         if pay_cols and "other_deduct" not in pay_cols:
             conn.execute("ALTER TABLE payroll ADD COLUMN other_deduct INTEGER NOT NULL DEFAULT 0")
+        # Safe migration for promotions.branch & promotions.metric (매장별 자동 실적 집계)
+        promo_cols = [r[1] for r in conn.execute("PRAGMA table_info(promotions)").fetchall()]
+        if promo_cols and "branch" not in promo_cols:
+            conn.execute("ALTER TABLE promotions ADD COLUMN branch TEXT NOT NULL DEFAULT '전체'")
+        if promo_cols and "metric" not in promo_cols:
+            conn.execute("ALTER TABLE promotions ADD COLUMN metric TEXT NOT NULL DEFAULT 'manual'")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -665,24 +673,55 @@ def api_me():
             meet_to_dict(r)
             for r in conn.execute("SELECT * FROM meetings ORDER BY date DESC, id DESC").fetchall()
         ]
-        promos = [
-            {
+        promos = []
+        agg_cache = {}
+        def _branch_month_agg(mo, br):
+            key = (mo, br)
+            if key not in agg_cache:
+                if br and br != "전체":
+                    row_a = conn.execute(
+                        "SELECT COUNT(*) AS cnt, COALESCE(SUM(final_sum), 0) AS sum_final FROM daily_closes WHERE month=? AND branch=?",
+                        (mo, br),
+                    ).fetchone()
+                else:
+                    row_a = conn.execute(
+                        "SELECT COUNT(*) AS cnt, COALESCE(SUM(final_sum), 0) AS sum_final FROM daily_closes WHERE month=?",
+                        (mo,),
+                    ).fetchone()
+                agg_cache[key] = (int(row_a["cnt"] or 0), int(row_a["sum_final"] or 0))
+            return agg_cache[key]
+
+        for r in conn.execute(
+            "SELECT * FROM promotions ORDER BY month DESC, CASE branch WHEN '전체' THEN 0 ELSE 1 END, branch ASC, sort_order ASC, id DESC"
+        ).fetchall():
+            br = (r["branch"] or "전체").strip() or "전체"
+            metric = (r["metric"] or "manual").strip() or "manual"
+            unit = (r["unit"] or "건").strip() or "건"
+            cnt_val, sum_val = _branch_month_agg(r["month"], br)
+            if metric == "deals":
+                effective_val = cnt_val
+            elif metric == "sales":
+                effective_val = round(sum_val / 10000) if unit == "만원" else sum_val
+            else:
+                effective_val = int(r["current_value"] or 0)
+            promos.append({
                 "id": r["id"],
                 "month": r["month"],
+                "branch": br,
+                "metric": metric,
                 "title": r["title"],
                 "targetValue": r["target_value"],
-                "currentValue": r["current_value"],
-                "unit": r["unit"],
+                "currentValue": effective_val,
+                "manualValue": r["current_value"],
+                "autoDeals": cnt_val,
+                "autoSales": sum_val,
+                "unit": unit,
                 "reward": r["reward"],
                 "deadline": r["deadline"],
                 "memo": r["memo"],
                 "sortOrder": r["sort_order"],
                 "updatedAt": r["updated_at"],
-            }
-            for r in conn.execute(
-                "SELECT * FROM promotions ORDER BY month DESC, sort_order ASC, id DESC"
-            ).fetchall()
-        ]
+            })
         today = today_kst()
         att_rows = conn.execute(
             """SELECT a.date, a.staff_id, a.clock_in, a.clock_out, a.note, s.name, s.role
@@ -1111,9 +1150,16 @@ def api_promotion_save():
         return jsonify(ok=False, error="프로모션 제목을 입력해 주세요."), 400
     pid = str(d.get("id", "")).strip() or ("pr_" + secrets.token_hex(4))
     month = str(d.get("month", "")).strip() or today_kst()[:7]
+    branch = str(d.get("branch", "전체")).strip() or "전체"
+    if branch not in (["전체"] + BRANCHES):
+        branch = "전체"
+    metric = str(d.get("metric", "deals")).strip().lower()
+    if metric not in ("deals", "sales", "manual"):
+        metric = "deals"
     target_val = max(0, _to_int(d.get("targetValue", 0)))
     current_val = max(0, _to_int(d.get("currentValue", 0)))
-    unit = str(d.get("unit", "건")).strip() or "건"
+    default_unit = "만원" if metric == "sales" else "건"
+    unit = str(d.get("unit", default_unit)).strip() or default_unit
     reward = str(d.get("reward", "")).strip()
     deadline = str(d.get("deadline", "")).strip()
     memo = str(d.get("memo", "")).strip()
@@ -1121,10 +1167,12 @@ def api_promotion_save():
     conn = get_conn()
     try:
         conn.execute(
-            """INSERT INTO promotions (id, month, title, target_value, current_value, unit, reward, deadline, memo, sort_order, updated_at)
-               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
+            """INSERT INTO promotions (id, month, branch, metric, title, target_value, current_value, unit, reward, deadline, memo, sort_order, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 0, ?)
                ON CONFLICT(id) DO UPDATE SET
                  month=excluded.month,
+                 branch=excluded.branch,
+                 metric=excluded.metric,
                  title=excluded.title,
                  target_value=excluded.target_value,
                  current_value=excluded.current_value,
@@ -1133,7 +1181,7 @@ def api_promotion_save():
                  deadline=excluded.deadline,
                  memo=excluded.memo,
                  updated_at=excluded.updated_at""",
-            (pid, month, title, target_val, current_val, unit, reward, deadline, memo, updated_at),
+            (pid, month, branch, metric, title, target_val, current_val, unit, reward, deadline, memo, updated_at),
         )
         conn.commit()
         return jsonify(ok=True, id=pid)

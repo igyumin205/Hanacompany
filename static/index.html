@@ -2195,23 +2195,36 @@
     });
   }
 
+  let promoBranchFilter = '전체';
   function renderPromotions(mode) {
     const wrap = $('#promoCardWrap');
     if (!wrap) return;
     const all = state.promotions || [];
-    const active = all.filter((p) => !p.month || p.month === currentMonth);
-    const list = active.length ? active : [];
+    const monthItems = all.filter((p) => !p.month || p.month === currentMonth);
+    const list = promoBranchFilter === '전체'
+      ? monthItems
+      : monthItems.filter((p) => (p.branch || '전체') === promoBranchFilter);
     const isOwner = mode === 'owner';
+    const branchList = ['전체', ...(state.branches || ['본점', '와동2호점', '도일점', '선부점'])];
+    const metricLabel = (m) => m === 'deals' ? '⚡ 건수 자동' : (m === 'sales' ? '⚡ 매출 자동' : '수동 입력');
+
+    const chipsHtml = monthItems.length ? `
+      <div class="chips" id="promoBranchChips" style="margin:10px 0 2px;padding-bottom:2px;">
+        ${branchList.map((br) => `<button type="button" class="chip ${promoBranchFilter === br ? 'active' : ''}" data-promo-br="${esc(br)}" style="min-height:28px;padding:0 10px;font-size:11.5px;">${br === '전체' ? '전체' : esc(br)}</button>`).join('')}
+      </div>` : '';
 
     const itemsHtml = list.length ? list.map((p) => {
       const target = Math.max(0, Number(p.targetValue || 0));
       const current = Math.max(0, Number(p.currentValue || 0));
+      const metric = p.metric || 'manual';
+      const isAuto = metric === 'deals' || metric === 'sales';
+      const brLabel = (p.branch && p.branch !== '전체') ? p.branch : '전매장';
       const pct = target > 0 ? Math.round((current / target) * 100) : (current > 0 ? 100 : 0);
       const barW = Math.min(100, Math.max(0, pct));
       const done = target > 0 && current >= target;
       const remain = Math.max(0, target - current);
       const over = Math.max(0, current - target);
-      const unit = esc(p.unit || '건');
+      const unit = esc(p.unit || (metric === 'sales' ? '만원' : '건'));
       let ddayText = '';
       if (p.deadline && /^\d{4}-\d{2}-\d{2}$/.test(p.deadline)) {
         const diff = Math.ceil((new Date(p.deadline + 'T23:59:59+09:00') - Date.now()) / 86400000);
@@ -2223,45 +2236,52 @@
         <div style="background:linear-gradient(145deg,rgba(229,200,120,0.09),rgba(21,23,28,0.96) 55%);border:1px solid ${done ? 'rgba(229,200,120,0.58)' : 'rgba(229,200,120,0.28)'};border-radius:14px;padding:13px 13px 12px;margin-top:9px;box-shadow:0 6px 18px rgba(0,0,0,0.28);">
           <div style="display:flex;align-items:flex-start;justify-content:space-between;gap:10px;">
             <div style="min-width:0;flex:1;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <span style="font-size:14px;font-weight:800;color:#F8F4E8;letter-spacing:-0.02em;">${esc(p.title)}</span>
+              <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;margin-bottom:4px;">
+                <span style="font-size:10px;font-weight:800;color:#0C0D10;background:#E5C878;border-radius:999px;padding:2px 7px;">${esc(brLabel)}</span>
+                <span style="font-size:10px;font-weight:700;color:${isAuto ? '#86EFAC' : '#C9C4B5'};background:${isAuto ? 'rgba(34,197,94,0.14)' : 'rgba(255,255,255,0.07)'};border:1px solid ${isAuto ? 'rgba(134,239,172,0.34)' : 'rgba(255,255,255,0.12)'};border-radius:999px;padding:1px 7px;">${metricLabel(metric)}</span>
                 ${done ? `<span style="font-size:10px;font-weight:800;color:#0C0D10;background:linear-gradient(135deg,#F5E1A4,#E5C878);border-radius:999px;padding:2px 7px;">달성 완료 🎉</span>` : ''}
                 ${ddayText ? `<span style="font-size:10px;font-weight:700;color:#E5C878;background:rgba(229,200,120,0.14);border:1px solid rgba(229,200,120,0.32);border-radius:999px;padding:1px 7px;">${esc(ddayText)}</span>` : ''}
               </div>
-              ${p.reward ? `<div style="margin-top:5px;font-size:11.5px;color:#E5C878;font-weight:700;">🎁 ${esc(p.reward)}</div>` : ''}
+              <div style="font-size:14.5px;font-weight:800;color:#F8F4E8;letter-spacing:-0.02em;">${esc(p.title)}</div>
+              ${p.reward ? `<div style="margin-top:4px;font-size:11.5px;color:#E5C878;font-weight:700;">🎁 ${esc(p.reward)}</div>` : ''}
             </div>
             <div style="text-align:right;flex-shrink:0;">
-              <div style="font-size:24px;font-weight:900;line-height:1;letter-spacing:-0.03em;color:${done ? '#F5E1A4' : '#E5C878'};font-variant-numeric:tabular-nums;">${pct}<span style="font-size:13px;font-weight:800;margin-left:1px;">%</span></div>
+              <div style="font-size:25px;font-weight:900;line-height:1;letter-spacing:-0.03em;color:${done ? '#F5E1A4' : '#E5C878'};font-variant-numeric:tabular-nums;">${pct}<span style="font-size:13px;font-weight:800;margin-left:1px;">%</span></div>
             </div>
           </div>
           <div style="margin-top:10px;height:10px;border-radius:999px;background:rgba(255,255,255,0.08);overflow:hidden;border:1px solid rgba(229,200,120,0.16);">
             <div style="height:100%;width:${barW}%;border-radius:999px;background:${done ? 'linear-gradient(90deg,#D4AF37,#F5E1A4,#FFFFFF)' : 'linear-gradient(90deg,#9E7E2E,#E5C878,#F5E1A4)'};box-shadow:0 0 12px rgba(229,200,120,0.45);transition:width 0.35s ease;"></div>
           </div>
           <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-top:8px;font-size:11.5px;color:var(--quiet);font-variant-numeric:tabular-nums;">
-            <span>현재 <b style="color:var(--text);">${fmt(current)}${unit}</b> / 목표 <b style="color:var(--text);">${fmt(target)}${unit}</b></span>
+            <span>실적 <b style="color:var(--text);">${fmt(current)}${unit}</b> / 목표 <b style="color:var(--text);">${fmt(target)}${unit}</b></span>
             <span style="color:${done ? '#F5E1A4' : '#C9C4B5'};font-weight:700;">${done ? (over > 0 ? `초과 +${fmt(over)}${unit}` : '목표 100% 달성') : `남은 ${fmt(remain)}${unit}`}</span>
           </div>
           ${p.memo ? `<div style="margin-top:6px;font-size:11px;color:var(--quiet);line-height:1.45;">${esc(p.memo)}</div>` : ''}
           ${isOwner ? `
           <div style="display:flex;align-items:center;justify-content:flex-end;gap:6px;margin-top:10px;padding-top:8px;border-top:1px solid rgba(255,255,255,0.06);">
-            <button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="-1" style="min-width:38px;">-1</button>
-            <button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="1" style="min-width:38px;">+1</button>
+            ${!isAuto ? `<button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="-1" style="min-width:38px;">-1</button><button type="button" class="edit-pill" data-promo-step="${esc(p.id)}" data-delta="1" style="min-width:38px;">+1</button>` : `<span style="font-size:10.5px;color:var(--quiet);margin-right:auto;">일마감 등록 시 자동 반영</span>`}
             <button type="button" class="edit-pill" data-edit-promo="${esc(p.id)}">수정</button>
           </div>` : ''}
         </div>`;
-    }).join('') : `<div style="margin-top:8px;padding:12px;border-radius:12px;background:var(--fill);color:var(--quiet);font-size:12px;text-align:center;">${isOwner ? '아직 등록된 프로모션이 없어요. 오른쪽 위 [+ 프로모션]으로 목표를 걸어 보세요.' : '이번 달 진행 중인 프로모션이 없습니다.'}</div>`;
+    }).join('') : `<div style="margin-top:8px;padding:12px;border-radius:12px;background:var(--fill);color:var(--quiet);font-size:12px;text-align:center;">${isOwner ? (monthItems.length ? `${esc(promoBranchFilter)} 프로모션이 아직 없어요.` : '아직 등록된 프로모션이 없어요. 오른쪽 위 [+ 프로모션]으로 매장별 목표를 걸어 보세요.') : '진행 중인 프로모션이 없습니다.'}</div>`;
 
     wrap.innerHTML = `
       <div class="card" style="padding:14px 12px;border:1px solid rgba(229,200,120,0.28);background:linear-gradient(180deg,rgba(229,200,120,0.06),#15171C 45%);">
         <div class="section-head" style="margin:0 2px;">
-          <h2 style="font-size:15px;">🏆 프로모션 · 목표 달성률</h2>
+          <h2 style="font-size:15px;">🏆 매장별 프로모션 · 달성률</h2>
           <div style="display:flex;align-items:center;gap:8px;">
             <span style="font-size:11.5px;color:#E5C878;font-weight:700;">${esc(currentMonth.replace('-', '.'))}</span>
             ${isOwner ? `<button type="button" class="btn btn-sm btn-key" id="addPromoBtn" style="min-height:30px;padding:0 11px;font-size:12px;white-space:nowrap;">+ 프로모션</button>` : ''}
           </div>
         </div>
+        ${chipsHtml}
         ${itemsHtml}
       </div>`;
+
+    $$('[data-promo-br]').forEach((b) => b.addEventListener('click', () => {
+      promoBranchFilter = b.dataset.promoBr;
+      renderPromotions(mode);
+    }));
 
     if (isOwner) {
       const addBtn = $('#addPromoBtn');
@@ -2271,7 +2291,7 @@
         const obj = (state.promotions || []).find((x) => x.id === b.dataset.promoStep);
         if (!obj) return;
         const delta = Number(b.dataset.delta || 0);
-        const nextVal = Math.max(0, Number(obj.currentValue || 0) + delta);
+        const nextVal = Math.max(0, Number(obj.manualValue ?? obj.currentValue ?? 0) + delta);
         try {
           await apiFetch('api/promotion', { method: 'POST', body: JSON.stringify({ ...obj, currentValue: nextVal }) });
           await loadData();
@@ -2284,65 +2304,106 @@
   function openPromoSheet(promoId) {
     const existing = promoId ? (state.promotions || []).find((x) => x.id === promoId) : null;
     const item = existing || {
-      id: '', month: currentMonth, title: '', targetValue: 100, currentValue: 0,
+      id: '', month: currentMonth, branch: promoBranchFilter || '전체', metric: 'deals',
+      title: '', targetValue: 50, currentValue: 0, manualValue: 0,
       unit: '건', reward: '', deadline: '', memo: ''
     };
+    const branchOpts = ['전체', ...(state.branches || ['본점', '와동2호점', '도일점', '선부점'])];
     openSheet(`
       <div class="sheet-head">
-        <h3>${existing ? '🏆 프로모션 수정' : '🏆 새 프로모션 등록'}</h3>
+        <h3>${existing ? '🏆 프로모션 수정' : '🏆 새 매장 프로모션 등록'}</h3>
         <button type="button" class="icon-btn" id="closeSheetBtn">닫기</button>
       </div>
-      <div class="field"><label for="prTitle">프로모션 제목</label><input class="input" id="prTitle" value="${esc(item.title)}" placeholder="예: 1월 전매장 개통 목표 달성"></div>
+      <div class="field"><label for="prTitle">프로모션 제목</label><input class="input" id="prTitle" value="${esc(item.title)}" placeholder="예: 본점 1월 개통 50건 달성"></div>
+      <div class="form-grid-2">
+        <div class="field">
+          <label for="prBranch">대상 매장</label>
+          <select class="select" id="prBranch">
+            ${branchOpts.map((br) => `<option value="${esc(br)}" ${item.branch === br ? 'selected' : ''}>${br === '전체' ? '전매장 합산' : esc(br)}</option>`).join('')}
+          </select>
+        </div>
+        <div class="field">
+          <label for="prMetric">실적 집계 방식</label>
+          <select class="select" id="prMetric">
+            <option value="deals" ${(item.metric || 'deals') === 'deals' ? 'selected' : ''}>⚡ 일마감 건수 자동</option>
+            <option value="sales" ${item.metric === 'sales' ? 'selected' : ''}>⚡ 일마감 매출 자동</option>
+            <option value="manual" ${item.metric === 'manual' ? 'selected' : ''}>수동 입력</option>
+          </select>
+        </div>
+      </div>
       <div class="form-grid-2">
         <div class="field"><label for="prMonth">적용 월</label><input class="input" id="prMonth" type="month" value="${esc(item.month || currentMonth)}"></div>
         <div class="field"><label for="prDeadline">마감일 (선택)</label><input class="input" id="prDeadline" type="date" value="${esc(item.deadline || '')}"></div>
       </div>
       <div class="form-grid-2">
-        <div class="field"><label for="prCurrent">현재 달성치</label><input class="input" id="prCurrent" type="number" inputmode="numeric" value="${esc(item.currentValue)}"></div>
         <div class="field"><label for="prTarget">목표치</label><input class="input" id="prTarget" type="number" inputmode="numeric" value="${esc(item.targetValue)}"></div>
+        <div class="field"><label for="prUnit">단위</label><input class="input" id="prUnit" value="${esc(item.unit || (item.metric === 'sales' ? '만원' : '건'))}" placeholder="건, 만원, 원"></div>
       </div>
-      <div class="form-grid-2">
-        <div class="field"><label for="prUnit">단위</label><input class="input" id="prUnit" value="${esc(item.unit || '건')}" placeholder="건, 만원, 명 등"></div>
-        <div class="field"><label for="prReward">달성 보상 (선택)</label><input class="input" id="prReward" value="${esc(item.reward || '')}" placeholder="예: 회식비 50만원"></div>
+      <div class="field" id="prManualWrap" style="display:${item.metric === 'manual' ? 'block' : 'none'};">
+        <label for="prCurrent">현재 달성치 (수동)</label>
+        <input class="input" id="prCurrent" type="number" inputmode="numeric" value="${esc(item.manualValue ?? item.currentValue ?? 0)}">
       </div>
-      <div class="field"><label for="prMemo">세부 기준 / 메모 (선택)</label><textarea class="textarea" id="prMemo" rows="2" placeholder="예: 전매장 신규·번이 합산 기준">${esc(item.memo || '')}</textarea></div>
+      <div class="field" id="prAutoHint" style="display:${item.metric === 'manual' ? 'none' : 'block'};padding:9px 11px;border-radius:10px;background:rgba(34,197,94,0.10);border:1px solid rgba(134,239,172,0.28);font-size:11.5px;color:#86EFAC;">
+        ⚡ 해당 매장 직원이 <b>일마감에 실적을 등록</b>하면 달성률이 자동으로 올라가요!
+      </div>
+      <div class="field"><label for="prReward">달성 보상 (선택)</label><input class="input" id="prReward" value="${esc(item.reward || '')}" placeholder="예: 회식비 50만원 / 인센 10만원"></div>
+      <div class="field"><label for="prMemo">세부 기준 / 메모 (선택)</label><textarea class="textarea" id="prMemo" rows="2" placeholder="예: 공시·선택약정·번이 전체 합산">${esc(item.memo || '')}</textarea></div>
       <div id="prPreview" style="margin:6px 0 12px;padding:10px 12px;border-radius:11px;background:rgba(229,200,120,0.08);border:1px solid rgba(229,200,120,0.28);font-size:12.5px;color:#E5C878;font-weight:700;text-align:center;"></div>
       <div class="btn-row">
         ${existing ? `<button type="button" class="btn btn-danger" id="prDelBtn">삭제</button>` : ''}
         <button type="button" class="btn btn-key" id="prSaveBtn">${existing ? '저장' : '등록'}</button>
       </div>
     `);
+    const syncMetricUI = () => {
+      const m = $('#prMetric').value;
+      const isMan = m === 'manual';
+      $('#prManualWrap').style.display = isMan ? 'block' : 'none';
+      $('#prAutoHint').style.display = isMan ? 'none' : 'block';
+      if (m === 'sales' && $('#prUnit').value === '건') $('#prUnit').value = '만원';
+      if (m === 'deals' && ($('#prUnit').value === '만원' || $('#prUnit').value === '원')) $('#prUnit').value = '건';
+      updatePreview();
+    };
     const updatePreview = () => {
-      const c = Math.max(0, Number($('#prCurrent').value || 0));
+      const m = $('#prMetric').value;
+      const br = $('#prBranch').value;
       const t = Math.max(0, Number($('#prTarget').value || 0));
       const u = ($('#prUnit').value || '건').trim();
-      const pct = t > 0 ? Math.round((c / t) * 100) : 0;
-      $('#prPreview').textContent = `미리보기: ${fmt(c)}${u} / ${fmt(t)}${u} · 달성률 ${pct}%`;
+      if (m === 'manual') {
+        const c = Math.max(0, Number($('#prCurrent').value || 0));
+        const pct = t > 0 ? Math.round((c / t) * 100) : 0;
+        $('#prPreview').textContent = `${br === '전체' ? '전매장' : br} · ${fmt(c)}${u} / ${fmt(t)}${u} · 달성률 ${pct}%`;
+      } else {
+        $('#prPreview').textContent = `${br === '전체' ? '전매장 합산' : br} · ${m === 'deals' ? '개통 건수 자동' : '마감정산 매출 자동'} · 목표 ${fmt(t)}${u}`;
+      }
     };
-    ['#prCurrent', '#prTarget', '#prUnit'].forEach((sel) => $(sel).addEventListener('input', updatePreview));
+    $('#prMetric').addEventListener('change', syncMetricUI);
+    ['#prBranch', '#prCurrent', '#prTarget', '#prUnit'].forEach((sel) => $(sel).addEventListener('input', updatePreview));
     updatePreview();
     $('#closeSheetBtn').addEventListener('click', closeSheet);
     $('#prSaveBtn').addEventListener('click', async () => {
       const title = $('#prTitle').value.trim();
       if (!title) { toast('제목을 입력해 주세요'); return; }
+      const metric = $('#prMetric').value;
       try {
         await apiFetch('api/promotion', {
           method: 'POST',
           body: JSON.stringify({
             id: item.id,
             month: $('#prMonth').value || currentMonth,
+            branch: $('#prBranch').value || '전체',
+            metric,
             title,
             deadline: $('#prDeadline').value || '',
-            currentValue: Number($('#prCurrent').value || 0),
+            currentValue: metric === 'manual' ? Number($('#prCurrent').value || 0) : 0,
             targetValue: Number($('#prTarget').value || 0),
-            unit: $('#prUnit').value.trim() || '건',
+            unit: $('#prUnit').value.trim() || (metric === 'sales' ? '만원' : '건'),
             reward: $('#prReward').value.trim(),
             memo: $('#prMemo').value.trim(),
           })
         });
         closeSheet();
         await loadData();
-        toast(existing ? '프로모션을 수정했어요' : '프로모션을 등록했어요');
+        toast(existing ? '프로모션을 수정했어요' : '매장 프로모션을 등록했어요');
       } catch (e) { toast(e.message); }
     });
     const delBtn = $('#prDelBtn');
