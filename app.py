@@ -1510,6 +1510,45 @@ def api_daily_close_delete(dcid):
         conn.close()
 
 
+@app.get("/api/posts")
+def api_posts_list():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    ch = str(request.args.get("channel", "")).strip()
+    conn = get_conn()
+    try:
+        if ch in ("meeting", "suggestion"):
+            rows = conn.execute(
+                "SELECT * FROM posts WHERE channel=? ORDER BY created_at ASC, id ASC LIMIT 200",
+                (ch,),
+            ).fetchall()
+        else:
+            rows = conn.execute(
+                "SELECT * FROM posts ORDER BY created_at ASC, id ASC LIMIT 300"
+            ).fetchall()
+        out = [
+            {
+                "id": r["id"],
+                "channel": r["channel"],
+                "authorName": "익명" if r["is_anon"] else r["author_name"],
+                "isAnon": bool(r["is_anon"]),
+                "isMine": r["author_user"] == user_id,
+                "title": r["title"],
+                "body": r["body"],
+                "status": r["status"],
+                "imageData": r["image_data"] or "",
+                "createdAt": r["created_at"],
+            }
+            for r in rows
+        ]
+        return jsonify(ok=True, posts=out)
+    finally:
+        conn.close()
+
+
 @app.post("/api/posts")
 def api_post_create():
     init_db()
@@ -1525,8 +1564,12 @@ def api_post_create():
         return jsonify(ok=False, error="사진 용량이 너무 큽니다. 다시 선택해 주세요."), 400
     if channel not in ("meeting", "suggestion"):
         return jsonify(ok=False, error="채널을 확인해 주세요."), 400
+    if not title and not body and not image_data:
+        return jsonify(ok=False, error="메시지나 사진을 입력해 주세요."), 400
     if not title:
-        return jsonify(ok=False, error="제목을 입력해 주세요."), 400
+        title = (body[:28] + ("…" if len(body) > 28 else "")) if body else "사진"
+    if not body and title and not image_data:
+        body = title
     conn = get_conn()
     try:
         if role == "owner":
