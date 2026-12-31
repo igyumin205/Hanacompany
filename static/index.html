@@ -1512,6 +1512,21 @@
     }
   }
 
+  function calcSellerSales(name) {
+    const target = String(name || '').trim().replace(/\s+/g, '');
+    if (!target) return { count: 0, gross: 0, finalSum: 0 };
+    let count = 0, gross = 0, finalSum = 0;
+    (state.dailyCloses || []).forEach((dc) => {
+      const seller = String(dc.seller || '').trim().replace(/\s+/g, '');
+      if (seller === target) {
+        count += 1;
+        gross += Number(dc.gross || 0);
+        finalSum += Number(dc.finalSum || 0);
+      }
+    });
+    return { count, gross, finalSum };
+  }
+
   function renderPayroll(mode) {
     $('#monthLabel').textContent = currentMonth.replace('-', '.');
 
@@ -1527,6 +1542,7 @@
         sumBase += c.base; sumInc += c.incentive + c.bonus; sumDeduct += c.deduct; sumNet += c.net;
         if (c.paid) paidCount++;
 
+        const ps = calcSellerSales(s.name);
         const incDetail = s.incType === 'rate' ? `매출 ${fmt(c.sales)}원 × ${s.incRate}%`
           : s.incType === 'per_deal' ? `${c.deals}건 × ${fmt(s.incPerDeal)}원`
           : s.incType === 'combo' ? `매출 ${s.incRate}% + ${c.deals}건`
@@ -1538,6 +1554,7 @@
                 <span>${esc(s.name)}</span>
                 <span class="badge ${c.paid ? 'badge-green' : 'badge-amber'}">${c.paid ? '지급완료' : '지급전'}</span>
               </div>
+              <div class="row-sub" style="color:#E5C878;font-weight:600;margin-top:4px;">개인 판매 ${ps.count}건 · 개인매출 ${fmt(ps.finalSum)}원</div>
               <div class="row-sub">${esc(s.role)} · 기본 ${fmt(c.base)}원 · 인센 ${fmt(c.incentive + c.bonus)}원 (${incDetail})</div>
             </div>
             <div class="row-right">
@@ -1590,7 +1607,12 @@
       $('#memberSlipTitle').textContent = `${person.name}님 급여 명세서`;
       $('#memberSlipRole').textContent = `${person.role} · 본인 전용`;
 
+      const mySales = calcSellerSales(person.name);
       $('#memberSlipCard').innerHTML = `
+        <div class="calc-line" style="background:rgba(229,200,120,0.09);padding:10px 12px;border-radius:10px;margin-bottom:8px;border:1px solid rgba(229,200,120,0.28);">
+          <span style="color:#E5C878;font-weight:600;">내 개인 판매 실적</span>
+          <strong style="color:#F8F0D2;">${mySales.count}건 · ${fmt(mySales.finalSum)}원</strong>
+        </div>
         <div class="calc-line"><span>기본급</span><strong>${fmt(slip.base)}원</strong></div>
         <div class="calc-line"><span>인센티브 (자동 계산)</span><strong>+${fmt(slip.incentive)}원</strong></div>
         <div class="calc-line"><span>추가 수당 · 상여</span><strong>+${fmt(slip.bonus)}원</strong></div>
