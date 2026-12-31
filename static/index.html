@@ -1078,6 +1078,7 @@
           </div>
           <div style="display:flex;gap:4px;flex-shrink:0;">
             ${(mode === 'owner' && isSuggest) ? `<button type="button" class="btn btn-sm" style="min-height:34px;padding:0 9px;font-size:12px;" data-toggle-post="${esc(p.id)}:${p.status==='done'?'open':'done'}">${p.status==='done'?'되돌리기':'완료'}</button>` : ''}
+            ${(mode === 'owner' || p.isMine) ? `<button type="button" class="edit-pill" style="min-height:34px;padding:0 10px;font-size:12px;" data-edit-post="${esc(p.id)}">수정</button>` : ''}
             ${(mode === 'owner' || p.isMine) ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:34px;padding:0 9px;font-size:12px;" data-del-post="${esc(p.id)}">삭제</button>` : ''}
           </div>
         </div>
@@ -1123,6 +1124,10 @@
         await loadData(); toast('상태를 변경했어요.');
       } catch (e) { toast(e.message); }
     }));
+    $$('[data-edit-post]').forEach((btn) => btn.addEventListener('click', () => {
+      const obj = (state.posts || []).find((x) => x.id === btn.dataset.editPost);
+      if (obj) openBoardPostSheet(obj);
+    }));
     $$('[data-del-post]').forEach((btn) => btn.addEventListener('click', async () => {
       try {
         await apiFetch(`api/posts/${encodeURIComponent(btn.dataset.delPost)}`, { method: 'DELETE' });
@@ -1147,27 +1152,28 @@
     }));
   }
 
-  function openBoardPostSheet() {
-    const isSuggest = schedSubMode === 'suggest';
+  function openBoardPostSheet(existingPost) {
+    const editing = existingPost && existingPost.id ? existingPost : null;
+    const isSuggest = editing ? editing.channel === 'suggestion' : schedSubMode === 'suggest';
     const ch = isSuggest ? 'suggestion' : 'meeting';
-    let pickedImage = '';
+    let pickedImage = editing ? (editing.imageData || '') : '';
     openSheet(`
       <div class="sheet-head">
-        <h3>${isSuggest ? '건의방 글쓰기' : '활동방 올리기'}</h3>
+        <h3>${editing ? (isSuggest ? '건의방 글 수정' : '활동방 글 수정') : (isSuggest ? '건의방 글쓰기' : '활동방 올리기')}</h3>
         <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
       </div>
-      <div class="field"><label for="bpTitle">제목</label><input class="input" id="bpTitle" placeholder="${isSuggest ? '예: 매장 비품 보충 요청' : '예: 오늘 매장 진열 완료!'}"></div>
-      <div class="field"><label for="bpBody">내용</label><textarea class="textarea" id="bpBody" rows="3" placeholder="자유롭게 적어 주세요."></textarea></div>
+      <div class="field"><label for="bpTitle">제목</label><input class="input" id="bpTitle" value="${esc(editing ? editing.title : '')}" placeholder="${isSuggest ? '예: 매장 비품 보충 요청' : '예: 오늘 매장 진열 완료!'}"></div>
+      <div class="field"><label for="bpBody">내용</label><textarea class="textarea" id="bpBody" rows="3" placeholder="자유롭게 적어 주세요.">${esc(editing ? (editing.body || '') : '')}</textarea></div>
       <div class="field">
         <label for="bpPhoto">사진 첨부 (선택)</label>
         <input class="input" id="bpPhoto" type="file" accept="image/*" style="padding:8px;">
-        <div id="bpPhotoPreviewWrap" style="display:none;margin-top:8px;position:relative;">
-          <img id="bpPhotoPreview" alt="첨부 미리보기" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;">
+        <div id="bpPhotoPreviewWrap" style="display:${pickedImage ? 'block' : 'none'};margin-top:8px;position:relative;">
+          <img id="bpPhotoPreview" src="${esc(pickedImage)}" alt="첨부 미리보기" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;">
           <button type="button" class="btn btn-sm btn-danger" id="bpPhotoClear" style="position:absolute;top:6px;right:6px;min-height:30px;padding:0 10px;font-size:12px;">제거</button>
         </div>
       </div>
-      ${isSuggest ? `<label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="bpAnon"><span>익명으로 올리기 (작성자 이름은 다른 사람에게 숨겨져요)</span></label>` : ''}
-      <button type="button" class="btn btn-key" id="saveBoardPostBtn" style="width:100%;">실시간 등록</button>
+      ${(!editing && isSuggest) ? `<label class="chk-wrap" style="margin-bottom:14px;display:flex;align-items:center;gap:8px;font-size:14px;"><input type="checkbox" class="chk" id="bpAnon"><span>익명으로 올리기 (작성자 이름은 다른 사람에게 숨겨져요)</span></label>` : ''}
+      <button type="button" class="btn btn-key" id="saveBoardPostBtn" style="width:100%;">${editing ? '수정 저장' : '실시간 등록'}</button>
     `);
     $('#closeSheetBtn').addEventListener('click', closeSheet);
     $('#bpPhoto').addEventListener('change', (e) => {
@@ -1201,6 +1207,18 @@
     });
     $('#saveBoardPostBtn').addEventListener('click', async () => {
       try {
+        if (editing) {
+          await apiFetch(`api/posts/${encodeURIComponent(editing.id)}`, {
+            method: 'PUT',
+            body: JSON.stringify({
+              title: $('#bpTitle').value.trim(),
+              body: $('#bpBody').value.trim(),
+              imageData: pickedImage
+            })
+          });
+          closeSheet(); await loadData(); toast('수정 완료!');
+          return;
+        }
         await apiFetch('api/posts', {
           method: 'POST',
           body: JSON.stringify({

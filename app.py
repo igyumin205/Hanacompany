@@ -1469,6 +1469,38 @@ def api_post_comment_delete(cid):
         conn.close()
 
 
+@app.put("/api/posts/<pid>")
+def api_post_update(pid):
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    d = request.get_json(silent=True) or {}
+    title = str(d.get("title", "")).strip()
+    body = str(d.get("body", "")).strip()
+    image_data = str(d.get("imageData", "")).strip()
+    if not title:
+        return jsonify(ok=False, error="제목을 입력해 주세요."), 400
+    if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_500_000):
+        return jsonify(ok=False, error="사진은 2MB 이하 이미지 파일만 올릴 수 있습니다."), 400
+    conn = get_conn()
+    try:
+        row = conn.execute("SELECT id, author_user FROM posts WHERE id=?", (pid,)).fetchone()
+        if not row:
+            return jsonify(ok=False, error="글을 찾을 수 없습니다."), 404
+        if role != "owner" and row["author_user"] != user_id:
+            return jsonify(ok=False, error="본인이 작성한 글만 수정할 수 있습니다."), 403
+        conn.execute(
+            "UPDATE posts SET title=?, body=?, image_data=? WHERE id=?",
+            (title, body, image_data, pid),
+        )
+        conn.commit()
+        return jsonify(ok=True, id=pid)
+    finally:
+        conn.close()
+
+
 @app.delete("/api/posts/<pid>")
 def api_post_delete(pid):
     init_db()
