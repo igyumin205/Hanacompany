@@ -2668,8 +2668,8 @@
     }
   }
 
-  function openDayoffSheet(isOwnerMode) {
-    const today = state.today || new Date().toISOString().slice(0, 10);
+  function openDayoffSheet(isOwnerMode, presetDate) {
+    const today = presetDate || state.today || new Date().toISOString().slice(0, 10);
     const staffOpts = state.staff.map((s) => `<option value="${esc(s.name)}">${esc(s.name)}</option>`).join('');
     openSheet(`
       <div class="sheet-head">
@@ -3294,8 +3294,9 @@
       }));
       $('#calAddOffBtn').addEventListener('click', () => {
         closeSheet();
-        if (typeof openDayOffSheet === 'function') openDayOffSheet(ymd);
-        else if (typeof openSchedSheet === 'function') openSchedSheet(null);
+        const m = effectiveMode();
+        if (m === 'preview') { toast('미리보기 모드에서는 등록되지 않아요'); return; }
+        openDayoffSheet(m === 'owner', ymd);
       });
     }));
   }
