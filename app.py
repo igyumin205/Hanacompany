@@ -2059,34 +2059,51 @@ def api_post_create():
 
 
 # ---------------- Web Push & Unread Badges ----------------
+def _vapid_priv_to_b64(priv_val):
+    """Accept either PEM string or raw urlsafe-b64 32-byte key; return raw urlsafe-b64 for pywebpush."""
+    if not priv_val:
+        return ""
+    s = priv_val.strip()
+    if "BEGIN" not in s:
+        return s
+    import base64
+    from cryptography.hazmat.primitives import serialization
+    key = serialization.load_pem_private_key(s.encode("ascii"), password=None)
+    raw = key.private_numbers().private_value.to_bytes(32, "big")
+    return base64.urlsafe_b64encode(raw).rstrip(b"=").decode("ascii")
+
+
 def _get_vapid_keys(conn):
     env_pub = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
     env_priv = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
     if env_pub and env_priv:
-        return env_pub, env_priv
+        try:
+            return env_pub, _vapid_priv_to_b64(env_priv)
+        except Exception:
+            return env_pub, env_priv
     r_pub = conn.execute("SELECT v FROM meta WHERE k='vapid_public_key'").fetchone()
     r_priv = conn.execute("SELECT v FROM meta WHERE k='vapid_private_key'").fetchone()
     if r_pub and r_priv and r_pub["v"] and r_priv["v"]:
-        return r_pub["v"], r_priv["v"]
+        try:
+            return r_pub["v"], _vapid_priv_to_b64(r_priv["v"])
+        except Exception:
+            return r_pub["v"], r_priv["v"]
     try:
         import base64
         from cryptography.hazmat.primitives.asymmetric import ec
         from cryptography.hazmat.primitives import serialization
         priv = ec.generate_private_key(ec.SECP256R1())
-        priv_pem = priv.private_bytes(
-            serialization.Encoding.PEM,
-            serialization.PrivateFormat.PKCS8,
-            serialization.NoEncryption(),
-        ).decode("ascii")
+        priv_raw = priv.private_numbers().private_value.to_bytes(32, "big")
+        priv_b64 = base64.urlsafe_b64encode(priv_raw).rstrip(b"=").decode("ascii")
         pub_raw = priv.public_key().public_bytes(
             serialization.Encoding.X962,
             serialization.PublicFormat.UncompressedPoint,
         )
         pub_b64 = base64.urlsafe_b64encode(pub_raw).rstrip(b"=").decode("ascii")
         conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('vapid_public_key', ?)", (pub_b64,))
-        conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('vapid_private_key', ?)", (priv_pem,))
+        conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('vapid_private_key', ?)", (priv_b64,))
         conn.commit()
-        return pub_b64, priv_pem
+        return pub_b64, priv_b64
     except Exception:
         return "", ""
 
