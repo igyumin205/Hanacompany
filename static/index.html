@@ -260,6 +260,21 @@
   .tabbar.collapsed {
     transform: translateY(calc(100% - 46px - env(safe-area-inset-bottom)));
   }
+  .tab-btn { position: relative; }
+  .nav-badge {
+    position: absolute; top: 3px; right: 14px;
+    min-width: 17px; height: 17px; padding: 0 5px;
+    border-radius: 999px; background: #EF4444; color: #fff;
+    font-size: 10px; font-weight: 800; line-height: 17px;
+    text-align: center; box-shadow: 0 2px 6px rgba(239,68,68,0.45);
+    display: none; pointer-events: none;
+  }
+  .handle-badge {
+    display: none; min-width: 17px; height: 17px; padding: 0 5px;
+    border-radius: 999px; background: #EF4444; color: #fff;
+    font-size: 10px; font-weight: 800; line-height: 17px;
+    margin-left: 6px; vertical-align: middle;
+  }
   .tabbar-handle {
     width: 100%; max-width: 680px;
     height: 46px;
@@ -611,6 +626,7 @@
           <label id="chatAnonWrap" style="display:none;align-items:center;gap:4px;font-size:11.5px;color:#E5C878;font-weight:700;cursor:pointer;">
             <input type="checkbox" id="chatAnonChk" style="accent-color:#E5C878;"> 익명
           </label>
+          <button type="button" id="chatPushBtn" title="알림/음소거" style="display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 9px;border-radius:999px;border:1px solid rgba(229,200,120,0.42);background:rgba(229,200,120,0.12);color:#E5C878;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🔔 알림</button>
           <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#86EFAC;font-weight:700;">
             <span style="width:6px;height:6px;border-radius:999px;background:#4ADE80;display:inline-block;"></span>실시간
           </span>
@@ -860,7 +876,7 @@
 <nav class="tabbar collapsed" id="tabbar" style="display:none;" aria-label="메뉴">
   <button type="button" class="tabbar-handle" id="tabbarHandle" aria-label="메뉴 열기/닫기">
     <span class="tabbar-handle-bar"></span>
-    <span class="tabbar-handle-label" id="tabbarHandleLabel">메뉴 열기 ▴</span>
+    <span class="tabbar-handle-label" id="tabbarHandleLabel">메뉴 열기 ▴</span><span class="handle-badge" id="tabbarHandleBadge">0</span>
   </button>
   <div class="tabbar-inner" id="tabbarInner">
     <button type="button" class="tab-btn active" data-tab="payroll">
@@ -894,10 +910,12 @@
     <button type="button" class="tab-btn" id="navChatBtn" data-tab="chat">
       <span aria-hidden="true" style="font-size:18px;line-height:1.1;">💬</span>
       <span>활동방</span>
+      <span class="nav-badge" id="navChatBadge">0</span>
     </button>
     <button type="button" class="tab-btn" id="navManagerBtn" data-tab="manager" style="display:none;">
       <span aria-hidden="true" style="font-size:18px;line-height:1.1;">👑</span>
       <span>점장방</span>
+      <span class="nav-badge" id="navMgrBadge">0</span>
     </button>
   </div>
 </nav>
@@ -979,7 +997,7 @@
     teamTodayAttendance: []
   };
   let currentMonth = sessionStorage.getItem('hc_month') || new Date(Date.now() + 9 * 3600 * 1000).toISOString().slice(0, 7);
-  let currentTab = sessionStorage.getItem('hc_tab') || 'payroll';
+  let currentTab = new URLSearchParams(location.search).get('tab') || sessionStorage.getItem('hc_tab') || 'payroll';
   let schedFilter = 'all';
   let schedSubMode = 'sched';
   let pnlBranch = 'ALL';
@@ -1200,15 +1218,190 @@
       lastChatSig = '';
       renderChat(effectiveMode(), true);
       startChatPolling();
+      markChatRead('manager');
     } else if (tab === 'chat') {
       if (chatChannel === 'manager') chatChannel = 'meeting';
       lastChatSig = '';
       renderChat(effectiveMode(), true);
       startChatPolling();
+      markChatRead(chatChannel);
     } else {
       stopChatPolling();
     }
   }
+
+  // ---- Web Push + Mute + Unread Badge + In-App Chime ----
+  let pushState = { enabled: false, publicKey: '', subscribed: false, muted: localStorage.getItem('hc_push_muted') === '1' };
+  let lastUnreadTotal = 0;
+
+  function urlBase64ToUint8Array(base64String) {
+    const padding = '='.repeat((4 - base64String.length % 4) % 4);
+    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
+    const rawData = atob(base64);
+    const out = new Uint8Array(rawData.length);
+    for (let i = 0; i < rawData.length; ++i) out[i] = rawData.charCodeAt(i);
+    return out;
+  }
+
+  function playChime() {
+    if (pushState.muted) return;
+    try {
+      const AC = window.AudioContext || window.webkitAudioContext;
+      if (!AC) return;
+      const ctx = new AC();
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(880, ctx.currentTime);
+      osc.frequency.exponentialRampToValueAtTime(1175, ctx.currentTime + 0.08);
+      gain.gain.setValueAtTime(0.08, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 0.25);
+      osc.connect(gain); gain.connect(ctx.destination);
+      osc.start(); osc.stop(ctx.currentTime + 0.26);
+    } catch (e) { /* ignore autoplay restriction */ }
+  }
+
+  function renderPushBtn() {
+    const btn = $('#chatPushBtn');
+    if (!btn) return;
+    if (pushState.muted) {
+      btn.textContent = '🔇 음소거';
+      btn.style.background = 'rgba(148,163,184,0.14)';
+      btn.style.borderColor = 'rgba(148,163,184,0.38)';
+      btn.style.color = '#94A3B8';
+    } else if (pushState.subscribed || (typeof Notification !== 'undefined' && Notification.permission === 'granted')) {
+      btn.textContent = '🔔 알림 ON';
+      btn.style.background = 'rgba(74,222,128,0.14)';
+      btn.style.borderColor = 'rgba(74,222,128,0.42)';
+      btn.style.color = '#86EFAC';
+    } else {
+      btn.textContent = '🔔 알림 켜기';
+      btn.style.background = 'rgba(229,200,120,0.14)';
+      btn.style.borderColor = 'rgba(229,200,120,0.45)';
+      btn.style.color = '#E5C878';
+    }
+  }
+
+  function applyUnreadBadges(counts) {
+    const chatCnt = (counts.meeting || 0) + (counts.suggestion || 0);
+    const mgrCnt = counts.manager || 0;
+    const total = counts.total || (chatCnt + mgrCnt);
+    const setEl = (sel, n) => {
+      const el = $(sel);
+      if (!el) return;
+      el.textContent = n > 99 ? '99+' : String(n);
+      el.style.display = n > 0 ? 'inline-block' : 'none';
+    };
+    setEl('#navChatBadge', chatCnt);
+    setEl('#navMgrBadge', mgrCnt);
+    setEl('#tabbarHandleBadge', total);
+    if (navigator.setAppBadge && navigator.clearAppBadge) {
+      if (total > 0) navigator.setAppBadge(total).catch(() => {});
+      else navigator.clearAppBadge().catch(() => {});
+    }
+    if (total > lastUnreadTotal && !document.hidden) playChime();
+    lastUnreadTotal = total;
+  }
+
+  async function refreshUnreadBadges() {
+    if (document.hidden) return;
+    try {
+      const res = await fetch('api/chat/unread', { credentials: 'same-origin' });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d.ok) applyUnreadBadges(d);
+    } catch (e) {}
+  }
+
+  async function markChatRead(ch) {
+    try {
+      const res = await fetch('api/chat/read', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ channel: ch })
+      });
+      if (!res.ok) return;
+      const d = await res.json();
+      if (d.ok) applyUnreadBadges(d);
+    } catch (e) {}
+  }
+
+  async function initPushConfig() {
+    try {
+      const res = await fetch('api/push/config', { credentials: 'same-origin' });
+      if (res.ok) {
+        const d = await res.json();
+        pushState.enabled = !!d.enabled;
+        pushState.publicKey = d.publicKey || '';
+        pushState.subscribed = !!d.subscribed;
+        if (d.subscribed) {
+          pushState.muted = !!d.muted;
+          localStorage.setItem('hc_push_muted', pushState.muted ? '1' : '0');
+        }
+      }
+    } catch (e) {}
+    renderPushBtn();
+    const btn = $('#chatPushBtn');
+    if (btn && !btn.dataset.bound) {
+      btn.dataset.bound = '1';
+      btn.addEventListener('click', togglePushOrMute);
+    }
+    refreshUnreadBadges();
+    if (!window._hcUnreadTimer) {
+      window._hcUnreadTimer = setInterval(refreshUnreadBadges, 12000);
+    }
+  }
+
+  async function togglePushOrMute() {
+    if (!pushState.subscribed && typeof Notification !== 'undefined' && Notification.permission !== 'granted') {
+      try {
+        const perm = await Notification.requestPermission();
+        if (perm !== 'granted') {
+          toast('알림이 차단됐어요. 휴대폰 설정에서 허용해 주세요.');
+          return;
+        }
+      } catch (e) {
+        toast('이 브라우저에서는 푸시 알림을 지원하지 않아요.');
+        return;
+      }
+    }
+    if (!pushState.subscribed && pushState.enabled && pushState.publicKey && 'serviceWorker' in navigator && 'PushManager' in window) {
+      try {
+        const reg = await navigator.serviceWorker.ready;
+        const sub = await reg.pushManager.subscribe({
+          userVisibleOnly: true,
+          applicationServerKey: urlBase64ToUint8Array(pushState.publicKey)
+        });
+        const r = await fetch('api/push/subscribe', {
+          method: 'POST', credentials: 'same-origin',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ subscription: sub.toJSON() })
+        });
+        if (r.ok) {
+          pushState.subscribed = true;
+          pushState.muted = false;
+          localStorage.setItem('hc_push_muted', '0');
+          renderPushBtn();
+          toast('푸시 알림이 켜졌어요! 앱을 닫아도 알림이 옵니다 🔔');
+          return;
+        }
+      } catch (e) {
+        toast('아이폰은 홈 화면에 추가한 앱에서 알림을 켤 수 있어요.');
+      }
+    }
+    pushState.muted = !pushState.muted;
+    localStorage.setItem('hc_push_muted', pushState.muted ? '1' : '0');
+    renderPushBtn();
+    try {
+      await fetch('api/push/mute', {
+        method: 'POST', credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ muted: pushState.muted })
+      });
+    } catch (e) {}
+    toast(pushState.muted ? '음소거했어요 🔇 (알림·소리 OFF)' : '알림 소리를 켰어요 🔔');
+  }
+  document.addEventListener('DOMContentLoaded', () => { setTimeout(initPushConfig, 900); });
 
   let chatChannel = 'meeting';
   let chatPendingImage = '';

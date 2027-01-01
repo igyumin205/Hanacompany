@@ -253,6 +253,24 @@ def init_db():
                 drawn_at TEXT NOT NULL,
                 PRIMARY KEY (board_id, slot_no)
             );
+            CREATE TABLE IF NOT EXISTS push_subscriptions (
+                id INTEGER PRIMARY KEY AUTOINCREMENT,
+                role TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                endpoint TEXT NOT NULL UNIQUE,
+                p256dh TEXT NOT NULL,
+                auth TEXT NOT NULL,
+                muted INTEGER NOT NULL DEFAULT 0,
+                created_at TEXT NOT NULL,
+                updated_at TEXT NOT NULL
+            );
+            CREATE TABLE IF NOT EXISTS chat_reads (
+                role TEXT NOT NULL,
+                user_id TEXT NOT NULL,
+                channel TEXT NOT NULL,
+                last_read_ts TEXT NOT NULL DEFAULT '',
+                PRIMARY KEY (role, user_id, channel)
+            );
             """
         )
         # Lightweight migration for DBs created before pnl_branch.tax / .payback existed
@@ -1948,8 +1966,261 @@ def api_post_create():
                VALUES (?, ?, ?, ?, ?, ?, ?, 'open', ?, ?)""",
             (pid, channel, author_name, user_id, is_anon, title, body, image_data, ts),
         )
+        if role and user_id:
+            conn.execute(
+                """INSERT INTO chat_reads (role, user_id, channel, last_read_ts)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(role, user_id, channel) DO UPDATE SET last_read_ts=excluded.last_read_ts""",
+                (role, user_id, channel, ts),
+            )
         conn.commit()
+        preview = (body or ("📷 사진" if image_data else title))[:80]
+        _spawn_push_for_post(channel, pid, author_name, preview, role, user_id)
         return jsonify(ok=True, id=pid)
+    finally:
+        conn.close()
+
+
+# ---------------- Web Push & Unread Badges ----------------
+def _get_vapid_keys(conn):
+    env_pub = os.environ.get("VAPID_PUBLIC_KEY", "").strip()
+    env_priv = os.environ.get("VAPID_PRIVATE_KEY", "").strip()
+    if env_pub and env_priv:
+        return env_pub, env_priv
+    r_pub = conn.execute("SELECT v FROM meta WHERE k='vapid_public_key'").fetchone()
+    r_priv = conn.execute("SELECT v FROM meta WHERE k='vapid_private_key'").fetchone()
+    if r_pub and r_priv and r_pub["v"] and r_priv["v"]:
+        return r_pub["v"], r_priv["v"]
+    try:
+        import base64
+        from cryptography.hazmat.primitives.asymmetric import ec
+        from cryptography.hazmat.primitives import serialization
+        priv = ec.generate_private_key(ec.SECP256R1())
+        priv_pem = priv.private_bytes(
+            serialization.Encoding.PEM,
+            serialization.PrivateFormat.PKCS8,
+            serialization.NoEncryption(),
+        ).decode("ascii")
+        pub_raw = priv.public_key().public_bytes(
+            serialization.Encoding.X962,
+            serialization.PublicFormat.UncompressedPoint,
+        )
+        pub_b64 = base64.urlsafe_b64encode(pub_raw).rstrip(b"=").decode("ascii")
+        conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('vapid_public_key', ?)", (pub_b64,))
+        conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('vapid_private_key', ?)", (priv_pem,))
+        conn.commit()
+        return pub_b64, priv_pem
+    except Exception:
+        return "", ""
+
+
+def _compute_unread_counts(conn, role, user_id):
+    counts = {"meeting": 0, "suggestion": 0, "manager": 0}
+    if not role or not user_id:
+        return {**counts, "total": 0}
+    channels = ["meeting", "suggestion"]
+    if _can_access_manager_room(conn, role, user_id):
+        channels.append("manager")
+    for ch in channels:
+        row = conn.execute(
+            "SELECT last_read_ts FROM chat_reads WHERE role=? AND user_id=? AND channel=?",
+            (role, user_id, ch),
+        ).fetchone()
+        last_ts = row["last_read_ts"] if row else ""
+        if last_ts:
+            cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM posts WHERE channel=? AND created_at > ? AND author_user != ?",
+                (ch, last_ts, user_id),
+            ).fetchone()["c"]
+        else:
+            cnt = conn.execute(
+                "SELECT COUNT(*) AS c FROM posts WHERE channel=? AND author_user != ?",
+                (ch, user_id),
+            ).fetchone()["c"]
+        counts[ch] = int(cnt or 0)
+    counts["total"] = counts["meeting"] + counts["suggestion"] + counts["manager"]
+    return counts
+
+
+def _spawn_push_for_post(channel, pid, author_name, body_preview, sender_role, sender_user_id):
+    import threading
+
+    def _worker():
+        try:
+            from pywebpush import webpush, WebPushException
+        except Exception:
+            return
+        conn = get_conn()
+        try:
+            pub, priv = _get_vapid_keys(conn)
+            if not pub or not priv:
+                return
+            ch_label = "👑 점장방" if channel == "manager" else ("🤫 건의방" if channel == "suggestion" else "💬 활동방")
+            tab_param = "manager" if channel == "manager" else "chat"
+            subs = conn.execute(
+                "SELECT id, role, user_id, endpoint, p256dh, auth, muted FROM push_subscriptions"
+            ).fetchall()
+            for s in subs:
+                if s["role"] == sender_role and s["user_id"] == sender_user_id:
+                    continue
+                if s["muted"]:
+                    continue
+                if channel == "manager" and not _can_access_manager_room(conn, s["role"], s["user_id"]):
+                    continue
+                unread = _compute_unread_counts(conn, s["role"], s["user_id"])
+                payload = json.dumps({
+                    "title": f"{ch_label} · {author_name}",
+                    "body": body_preview or "새 메시지가 도착했습니다.",
+                    "badge": unread["total"],
+                    "channel": channel,
+                    "url": f"/?tab={tab_param}",
+                    "tag": f"hc-{channel}",
+                    "silent": False,
+                }, ensure_ascii=False)
+                try:
+                    webpush(
+                        subscription_info={
+                            "endpoint": s["endpoint"],
+                            "keys": {"p256dh": s["p256dh"], "auth": s["auth"]},
+                        },
+                        data=payload,
+                        vapid_private_key=priv,
+                        vapid_claims={"sub": "mailto:admin@hanacompany.local"},
+                        ttl=86400,
+                    )
+                except WebPushException as ex:
+                    resp = getattr(ex, "response", None)
+                    if resp is not None and resp.status_code in (404, 410):
+                        conn.execute("DELETE FROM push_subscriptions WHERE id=?", (s["id"],))
+                        conn.commit()
+                except Exception:
+                    continue
+        finally:
+            conn.close()
+
+    threading.Thread(target=_worker, daemon=True).start()
+
+
+@app.get("/api/push/config")
+def api_push_config():
+    init_db()
+    conn = get_conn()
+    try:
+        pub, priv = _get_vapid_keys(conn)
+        role = caller_role()
+        user_id = caller_user()
+        muted = False
+        subscribed = False
+        if role and user_id:
+            row = conn.execute(
+                "SELECT muted FROM push_subscriptions WHERE role=? AND user_id=? ORDER BY updated_at DESC LIMIT 1",
+                (role, user_id),
+            ).fetchone()
+            if row:
+                subscribed = True
+                muted = bool(row["muted"])
+        return jsonify(ok=True, enabled=bool(pub and priv), publicKey=pub, subscribed=subscribed, muted=muted)
+    finally:
+        conn.close()
+
+
+@app.post("/api/push/subscribe")
+def api_push_subscribe():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    d = request.get_json(silent=True) or {}
+    sub = d.get("subscription") or {}
+    endpoint = str(sub.get("endpoint", "")).strip()
+    keys = sub.get("keys") or {}
+    p256dh = str(keys.get("p256dh", "")).strip()
+    auth = str(keys.get("auth", "")).strip()
+    if not endpoint or not p256dh or not auth:
+        return jsonify(ok=False, error="알림 구독 정보가 올바르지 않습니다."), 400
+    ts = now_kst().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    try:
+        conn.execute(
+            """INSERT INTO push_subscriptions (role, user_id, endpoint, p256dh, auth, muted, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, 0, ?, ?)
+               ON CONFLICT(endpoint) DO UPDATE SET
+                 role=excluded.role, user_id=excluded.user_id,
+                 p256dh=excluded.p256dh, auth=excluded.auth,
+                 updated_at=excluded.updated_at""",
+            (role, user_id, endpoint, p256dh, auth, ts, ts),
+        )
+        conn.commit()
+        return jsonify(ok=True)
+    finally:
+        conn.close()
+
+
+@app.post("/api/push/mute")
+def api_push_mute():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    d = request.get_json(silent=True) or {}
+    muted = 1 if d.get("muted") else 0
+    ts = now_kst().strftime("%Y-%m-%d %H:%M:%S")
+    conn = get_conn()
+    try:
+        conn.execute(
+            "UPDATE push_subscriptions SET muted=?, updated_at=? WHERE role=? AND user_id=?",
+            (muted, ts, role, user_id),
+        )
+        conn.commit()
+        return jsonify(ok=True, muted=bool(muted))
+    finally:
+        conn.close()
+
+
+@app.get("/api/chat/unread")
+def api_chat_unread():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    conn = get_conn()
+    try:
+        counts = _compute_unread_counts(conn, role, user_id)
+        return jsonify(ok=True, **counts)
+    finally:
+        conn.close()
+
+
+@app.post("/api/chat/read")
+def api_chat_read():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    d = request.get_json(silent=True) or {}
+    channel = str(d.get("channel", "meeting")).strip()
+    if channel not in ("meeting", "suggestion", "manager"):
+        return jsonify(ok=False, error="잘못된 채널입니다."), 400
+    conn = get_conn()
+    try:
+        if channel == "manager" and not _can_access_manager_room(conn, role, user_id):
+            return jsonify(ok=False, error="접근 권한이 없습니다."), 403
+        row = conn.execute(
+            "SELECT MAX(created_at) AS ts FROM posts WHERE channel=?",
+            (channel,),
+        ).fetchone()
+        ts = (row["ts"] if row and row["ts"] else now_kst().strftime("%Y-%m-%d %H:%M"))
+        conn.execute(
+            """INSERT INTO chat_reads (role, user_id, channel, last_read_ts)
+               VALUES (?, ?, ?, ?)
+               ON CONFLICT(role, user_id, channel) DO UPDATE SET last_read_ts=MAX(excluded.last_read_ts, chat_reads.last_read_ts)""",
+            (role, user_id, channel, ts),
+        )
+        conn.commit()
+        counts = _compute_unread_counts(conn, role, user_id)
+        return jsonify(ok=True, **counts)
     finally:
         conn.close()
 
