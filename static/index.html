@@ -638,8 +638,8 @@
     <section id="panel-chat" class="tab-panel">
       <div style="display:flex;align-items:center;justify-content:space-between;gap:8px;margin-bottom:8px;">
         <div class="chips" id="chatChannelChips" style="margin:0;flex:1;">
-          <button type="button" class="chip active" data-ch="meeting" style="min-height:32px;padding:0 12px;font-size:12.5px;">💬 활동방</button>
-          <button type="button" class="chip" data-ch="suggestion" style="min-height:32px;padding:0 12px;font-size:12.5px;">🤫 건의방</button>
+          <button type="button" class="chip active" data-ch="meeting" style="min-height:32px;padding:0 12px;font-size:12.5px;position:relative;">💬 활동방<span class="handle-badge" id="chipMeetBadge" style="margin-left:5px;">0</span></button>
+          <button type="button" class="chip" data-ch="suggestion" style="min-height:32px;padding:0 12px;font-size:12.5px;position:relative;">🤫 건의방<span class="handle-badge" id="chipSugBadge" style="margin-left:5px;">0</span></button>
         </div>
         <div style="display:flex;align-items:center;gap:8px;flex-shrink:0;">
           <button type="button" class="btn btn-sm btn-key" id="manageMgrRoomBtn" style="display:none;min-height:30px;padding:0 10px;font-size:11.5px;white-space:nowrap;">👥 초대 관리</button>
@@ -1320,6 +1320,8 @@
     setEl('#navChatBadge', chatCnt);
     setEl('#navMgrBadge', mgrCnt);
     setEl('#tabbarHandleBadge', total);
+    setEl('#chipMeetBadge', counts.meeting || 0);
+    setEl('#chipSugBadge', counts.suggestion || 0);
     if (navigator.setAppBadge && navigator.clearAppBadge) {
       if (total > 0) navigator.setAppBadge(total).catch(() => {});
       else navigator.clearAppBadge().catch(() => {});
@@ -1454,6 +1456,7 @@
       const others = (state.posts || []).filter((p) => p.channel !== chatChannel);
       state.posts = [...others, ...data.posts];
       renderChat(effectiveMode(), false);
+      markChatRead(chatChannel);
     } catch (e) { /* silent */ }
   }
 
@@ -3643,6 +3646,7 @@
     lastChatSig = '';
     renderChat(effectiveMode(), true);
     pollChatOnce();
+    markChatRead(chatChannel);
   }));
   $('#chatSendBtn').addEventListener('click', sendChatMessage);
   $('#chatMsgInput').addEventListener('keydown', (e) => {
