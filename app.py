@@ -1907,8 +1907,42 @@ def api_posts_list():
             rows = conn.execute(
                 "SELECT * FROM posts WHERE channel != 'manager' ORDER BY created_at ASC, id ASC LIMIT 300"
             ).fetchall()
-        out = [
-            {
+        # Preload read watermarks & audience for KakaoTalk-style unread count per message
+        audience_rows = []
+        reads_map = {}
+        if ch in ("meeting", "manager"):
+            all_staff = conn.execute("SELECT id, name FROM staff ORDER BY sort_order ASC, id ASC").fetchall()
+            mgr_set = set(_get_manager_ids(conn))
+            audience_rows = [("owner", "대표")]
+            for st in all_staff:
+                if ch == "manager" and str(st["id"]) not in mgr_set:
+                    continue
+                audience_rows.append((str(st["id"]), st["name"]))
+            for rr in conn.execute("SELECT user_id, last_read_ts FROM chat_reads WHERE channel=?", (ch,)).fetchall():
+                uid = str(rr["user_id"])
+                if uid not in reads_map or str(rr["last_read_ts"]) > reads_map[uid]:
+                    reads_map[uid] = str(rr["last_read_ts"] or "")
+
+        out = []
+        for r in rows:
+            unread_cnt = None
+            read_cnt = None
+            if audience_rows:
+                msg_ts = str(r["created_at"] or "")
+                author_u = str(r["author_user"] or "")
+                u_cnt = 0
+                rd_cnt = 0
+                for uid, _ in audience_rows:
+                    if uid == author_u:
+                        continue
+                    lrt = reads_map.get(uid, "")
+                    if lrt and lrt >= msg_ts:
+                        rd_cnt += 1
+                    else:
+                        u_cnt += 1
+                unread_cnt = u_cnt
+                read_cnt = rd_cnt
+            out.append({
                 "id": r["id"],
                 "channel": r["channel"],
                 "authorName": "익명" if r["is_anon"] else r["author_name"],
@@ -1919,10 +1953,51 @@ def api_posts_list():
                 "status": r["status"],
                 "imageData": r["image_data"] or "",
                 "createdAt": r["created_at"],
-            }
-            for r in rows
-        ]
+                "unreadCount": unread_cnt,
+                "readCount": read_cnt,
+            })
         return jsonify(ok=True, posts=out)
+    finally:
+        conn.close()
+
+
+@app.get("/api/posts/<pid>/readers")
+def api_post_readers(pid):
+    if not is_owner():
+        return jsonify(ok=False, error="대표자만 읽음 명단을 확인할 수 있습니다."), 403
+    init_db()
+    conn = get_conn()
+    try:
+        r = conn.execute("SELECT id, channel, author_user, created_at FROM posts WHERE id=?", (pid,)).fetchone()
+        if not r:
+            return jsonify(ok=False, error="메시지를 찾을 수 없습니다."), 404
+        ch = str(r["channel"])
+        if ch not in ("meeting", "manager"):
+            return jsonify(ok=False, error="익명 건의방은 읽음 명단을 제공하지 않습니다."), 400
+        all_staff = conn.execute("SELECT id, name FROM staff ORDER BY sort_order ASC, id ASC").fetchall()
+        mgr_set = set(_get_manager_ids(conn))
+        reads_map = {}
+        for rr in conn.execute("SELECT user_id, last_read_ts FROM chat_reads WHERE channel=?", (ch,)).fetchall():
+            uid = str(rr["user_id"])
+            if uid not in reads_map or str(rr["last_read_ts"]) > reads_map[uid]:
+                reads_map[uid] = str(rr["last_read_ts"] or "")
+        msg_ts = str(r["created_at"] or "")
+        author_u = str(r["author_user"] or "")
+        read_by, unread_by = [], []
+        audience = [("owner", "대표")]
+        for st in all_staff:
+            if ch == "manager" and str(st["id"]) not in mgr_set:
+                continue
+            audience.append((str(st["id"]), st["name"]))
+        for uid, uname in audience:
+            if uid == author_u:
+                continue
+            lrt = reads_map.get(uid, "")
+            if lrt and lrt >= msg_ts:
+                read_by.append(uname)
+            else:
+                unread_by.append(uname)
+        return jsonify(ok=True, readBy=read_by, unreadBy=unread_by)
     finally:
         conn.close()
 

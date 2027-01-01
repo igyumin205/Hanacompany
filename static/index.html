@@ -1423,7 +1423,7 @@
       if (!res.ok) return;
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.posts)) return;
-      const sig = data.posts.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}`).join('|');
+      const sig = data.posts.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}`).join('|');
       if (sig === lastChatSig) return;
       lastChatSig = sig;
       const others = (state.posts || []).filter((p) => p.channel !== chatChannel);
@@ -1453,7 +1453,7 @@
     const list = (state.posts || [])
       .filter((p) => p.channel === chatChannel)
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id || '').localeCompare(String(b.id || '')));
-    lastChatSig = list.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}`).join('|');
+    lastChatSig = list.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}`).join('|');
 
     const wasNearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
     let lastDate = '';
@@ -1476,7 +1476,13 @@
         : 'background:#1E2028;color:#F3F4F6;border:1px solid rgba(255,255,255,0.09);border-radius:4px 14px 14px 14px;';
       const imgHtml = p.imageData ? `<img src="${esc(p.imageData)}" alt="사진" data-chat-img="${esc(p.id)}" style="max-width:200px;width:100%;border-radius:10px;display:block;cursor:pointer;${rawBody ? 'margin-bottom:5px;' : ''}">` : '';
       const txtHtml = rawBody ? `<span style="display:block;white-space:pre-wrap;">${esc(rawBody)}</span>` : '';
-      return `${dateDivider}<div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};max-width:100%;"><div style="font-size:10.5px;font-weight:700;color:${isBoss ? '#E5C878' : '#C4C9D4'};margin:0 4px 2px;">${esc(authorLabel)}</div><div style="display:flex;align-items:flex-end;gap:5px;max-width:85%;flex-direction:${isMine ? 'row-reverse' : 'row'};"><div style="${bubbleStyle}display:inline-block;width:fit-content;max-width:100%;padding:${p.imageData && !rawBody ? '3px' : '6px 10px'};font-size:13px;line-height:1.35;word-break:break-word;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${imgHtml}${txtHtml}</div><div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};gap:1px;flex-shrink:0;">${canDel ? `<button type="button" data-chat-del="${esc(p.id)}" style="background:none;border:none;color:#F87171;font-size:9.5px;font-weight:700;padding:0;cursor:pointer;line-height:1.1;">삭제</button>` : ''}<span style="font-size:9.5px;color:var(--quiet);line-height:1;">${esc(hm)}</span></div></div></div>`;
+      const uCnt = (typeof p.unreadCount === 'number' && p.unreadCount > 0) ? p.unreadCount : 0;
+      const unreadHtml = uCnt > 0
+        ? (mode === 'owner'
+          ? `<button type="button" data-chat-readers="${esc(p.id)}" title="읽음 확인" style="background:none;border:none;color:#E5C878;font-size:10px;font-weight:800;padding:0;cursor:pointer;line-height:1;">${uCnt}</button>`
+          : `<span style="color:#E5C878;font-size:10px;font-weight:800;line-height:1;">${uCnt}</span>`)
+        : '';
+      return `${dateDivider}<div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};max-width:100%;"><div style="font-size:10.5px;font-weight:700;color:${isBoss ? '#E5C878' : '#C4C9D4'};margin:0 4px 2px;">${esc(authorLabel)}</div><div style="display:flex;align-items:flex-end;gap:5px;max-width:85%;flex-direction:${isMine ? 'row-reverse' : 'row'};"><div style="${bubbleStyle}display:inline-block;width:fit-content;max-width:100%;padding:${p.imageData && !rawBody ? '3px' : '6px 10px'};font-size:13px;line-height:1.35;word-break:break-word;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${imgHtml}${txtHtml}</div><div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};gap:2px;flex-shrink:0;">${unreadHtml}${canDel ? `<button type="button" data-chat-del="${esc(p.id)}" style="background:none;border:none;color:#F87171;font-size:9.5px;font-weight:700;padding:0;cursor:pointer;line-height:1.1;">삭제</button>` : ''}<span style="font-size:9.5px;color:var(--quiet);line-height:1;">${esc(hm)}</span></div></div></div>`;
     }).join('') : `<div style="margin:auto;text-align:center;color:var(--quiet);font-size:13px;padding:30px 10px;">${isSuggest ? '익명으로도 편하게 건의해 보세요.' : '아직 메시지가 없어요. 첫 인사를 올려 보세요!'}</div>`;
 
     feed.innerHTML = html;
@@ -1488,6 +1494,19 @@
       if (!p || !p.imageData) return;
       openSheet(`<div class="sheet-head"><h3>사진 보기</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div><img src="${esc(p.imageData)}" style="width:100%;border-radius:12px;display:block;">`);
       $('#closeSheetBtn').addEventListener('click', closeSheet);
+    }));
+    $$('[data-chat-readers]').forEach((btn) => btn.addEventListener('click', async () => {
+      try {
+        const res = await fetch(`api/posts/${encodeURIComponent(btn.dataset.chatReaders)}/readers`, { credentials: 'same-origin' });
+        const d = await res.json();
+        if (!d.ok) { toast(d.error || '조회 실패'); return; }
+        const rd = (d.readBy || []).length ? d.readBy.map((n) => `<span style="display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(74,222,128,0.14);color:#86EFAC;font-size:12px;font-weight:700;">${esc(n)}</span>`).join(' ') : '<span style="color:var(--quiet);font-size:12px;">아직 없음</span>';
+        const un = (d.unreadBy || []).length ? d.unreadBy.map((n) => `<span style="display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(229,200,120,0.14);color:#E5C878;font-size:12px;font-weight:700;">${esc(n)}</span>`).join(' ') : '<span style="color:#86EFAC;font-size:12px;font-weight:700;">모두 읽었어요 🎉</span>';
+        openSheet(`<div class="sheet-head"><h3>👀 읽음 확인</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
+          <div style="margin-bottom:14px;"><div style="font-size:12px;font-weight:700;color:#86EFAC;margin-bottom:6px;">읽은 사람 (${(d.readBy||[]).length}명)</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${rd}</div></div>
+          <div><div style="font-size:12px;font-weight:700;color:#E5C878;margin-bottom:6px;">안 읽은 사람 (${(d.unreadBy||[]).length}명)</div><div style="display:flex;flex-wrap:wrap;gap:6px;">${un}</div></div>`);
+        $('#closeSheetBtn').addEventListener('click', closeSheet);
+      } catch (e) { toast('읽음 명단을 불러오지 못했어요'); }
     }));
     $$('[data-chat-del]').forEach((btn) => btn.addEventListener('click', async () => {
       try {
