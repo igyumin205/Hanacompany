@@ -643,6 +643,11 @@ def api_login_staff():
         target = conn.execute("SELECT id, name FROM staff WHERE claim_code=?", (code,)).fetchone()
         if not target:
             return jsonify(ok=False, error="코드가 맞지 않습니다. 사장님께 본인 6자리 코드를 확인해 주세요."), 401
+        conn.execute(
+            "UPDATE staff SET bound_user=? WHERE id=? AND (bound_user IS NULL OR bound_user='')",
+            (target["id"], target["id"]),
+        )
+        conn.commit()
         session.clear()
         session["role"] = "member"
         session["user"] = target["id"]
@@ -881,7 +886,26 @@ def api_me():
 
         if role == "owner":
             staff_rows = conn.execute("SELECT * FROM staff ORDER BY sort_order ASC, id ASC").fetchall()
-            staff_out = [staff_to_dict(r, include_secret=True) for r in staff_rows]
+            active_ids = set()
+            for q in (
+                "SELECT DISTINCT user_id FROM push_subscriptions WHERE role='member'",
+                "SELECT DISTINCT user_id FROM chat_reads WHERE role='member'",
+                "SELECT DISTINCT author_user FROM posts WHERE author_role='member'",
+                "SELECT DISTINCT staff_id FROM attendance",
+                "SELECT DISTINCT staff_id FROM gacha_draws",
+            ):
+                try:
+                    for row in conn.execute(q).fetchall():
+                        if row[0]:
+                            active_ids.add(row[0])
+                except Exception:
+                    pass
+            staff_out = []
+            for r in staff_rows:
+                sd = staff_to_dict(r, include_secret=True)
+                if r["id"] in active_ids:
+                    sd["isBound"] = True
+                staff_out.append(sd)
             payroll_out = {}
             payroll_net_total = 0
             payroll_gross_total = 0
