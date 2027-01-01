@@ -2,7 +2,7 @@
 <html lang="ko" data-wide>
 <head>
 <meta charset="UTF-8">
-<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
 <title>하나컴퍼니 관리</title>
 <meta name="theme-color" content="#0f172a">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -296,6 +296,9 @@
     transition: opacity 0.24s ease;
   }
   .tabbar-backdrop.open { opacity: 1; pointer-events: auto; }
+  body.kb-open #tabbar, body.kb-open #tabbarBackdrop { display: none !important; }
+  body.kb-open #chatFeed { max-height: 52vh; }
+  body.kb-open { padding-bottom: 12px !important; }
   .tabbar-inner { width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .tabbar-inner.member-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tab-btn {
@@ -645,7 +648,7 @@
       <div style="display:flex;align-items:center;gap:6px;margin-top:8px;padding:4px 5px;border-radius:12px;background:#15171C;border:1px solid rgba(229,200,120,0.28);">
         <input type="file" id="chatImgInput" accept="image/*" style="display:none;">
         <button type="button" id="chatPhotoBtn" title="사진 올리기" style="width:34px;height:34px;border-radius:9px;border:1px solid rgba(229,200,120,0.25);background:rgba(229,200,120,0.10);color:#E5C878;font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">📷</button>
-        <input type="text" id="chatMsgInput" placeholder="메시지 입력..." autocomplete="off" style="flex:1;min-width:0;height:34px;border:none;outline:none;background:transparent;color:var(--text);font-size:13.5px;padding:0 6px;">
+        <input type="text" id="chatMsgInput" placeholder="메시지 입력..." autocomplete="off" style="flex:1;min-width:0;height:38px;border:none;outline:none;background:transparent;color:var(--text);font-size:16px;padding:0 6px;-webkit-appearance:none;">
         <button type="button" id="chatSendBtn" style="height:34px;padding:0 13px;border:none;border-radius:9px;background:linear-gradient(135deg,#F5E1A4,#E5C878);color:#111214;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;">전송</button>
       </div>
     </section>
@@ -1192,7 +1195,12 @@
     bar.classList.toggle('collapsed', !isOpen);
     if (bd) bd.classList.toggle('open', !!isOpen);
     const curBtn = $$('.tab-btn').find((b) => b.dataset.tab === currentTab);
-    const curName = curBtn ? curBtn.textContent.trim().replace(/\s+/g, ' ') : '메뉴';
+    let curName = '메뉴';
+    if (curBtn) {
+      const clone = curBtn.cloneNode(true);
+      clone.querySelectorAll('.nav-badge').forEach((n) => n.remove());
+      curName = clone.textContent.trim().replace(/\s+/g, ' ') || '메뉴';
+    }
     if (lbl) lbl.textContent = isOpen ? '아래로 내려서 숨기기 ▾' : `${curName} · 메뉴 ▴`;
   }
 
@@ -3601,6 +3609,19 @@
   $('#chatSendBtn').addEventListener('click', sendChatMessage);
   $('#chatMsgInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChatMessage(); }
+  });
+  let _kbBlurTimer = null;
+  $('#chatMsgInput').addEventListener('focus', () => {
+    if (_kbBlurTimer) { clearTimeout(_kbBlurTimer); _kbBlurTimer = null; }
+    document.body.classList.add('kb-open');
+    setTabbarOpen(false);
+    setTimeout(() => { const f = $('#chatFeed'); if (f) f.scrollTop = f.scrollHeight; }, 180);
+  });
+  $('#chatMsgInput').addEventListener('blur', () => {
+    _kbBlurTimer = setTimeout(() => { document.body.classList.remove('kb-open'); }, 140);
+  });
+  $('#chatSendBtn').addEventListener('pointerdown', (e) => {
+    e.preventDefault();
   });
   $('#chatPhotoBtn').addEventListener('click', () => $('#chatImgInput').click());
   $('#chatImgClearBtn').addEventListener('click', () => {
