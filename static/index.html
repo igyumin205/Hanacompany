@@ -3623,6 +3623,28 @@
   $('#chatSendBtn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
   });
+  const _chatFeedEl = $('#chatFeed');
+  if (_chatFeedEl) {
+    _chatFeedEl.addEventListener('click', (e) => {
+      if (e.target.closest('button, img, input, textarea, a')) return;
+      if (document.activeElement === $('#chatMsgInput')) $('#chatMsgInput').blur();
+    });
+    let _touchStartY = 0;
+    _chatFeedEl.addEventListener('touchstart', (e) => {
+      if (e.touches && e.touches[0]) _touchStartY = e.touches[0].clientY;
+    }, { passive: true });
+    _chatFeedEl.addEventListener('touchmove', (e) => {
+      if (!document.body.classList.contains('kb-open')) return;
+      if (e.touches && e.touches[0] && (e.touches[0].clientY - _touchStartY) > 28) {
+        $('#chatMsgInput').blur();
+      }
+    }, { passive: true });
+  }
+  document.addEventListener('click', (e) => {
+    if (!document.body.classList.contains('kb-open')) return;
+    if (e.target.closest('#chatMsgInput, #chatSendBtn, #chatPhotoBtn, #chatImgInput')) return;
+    $('#chatMsgInput').blur();
+  });
   $('#chatPhotoBtn').addEventListener('click', () => $('#chatImgInput').click());
   $('#chatImgClearBtn').addEventListener('click', () => {
     chatPendingImage = '';
