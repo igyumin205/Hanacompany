@@ -1341,6 +1341,9 @@
   }
 
   async function markChatRead(ch) {
+    if (document.hidden) return;
+    const isViewing = (ch === 'manager' && currentTab === 'manager') || (ch !== 'manager' && currentTab === 'chat' && chatChannel === ch);
+    if (!isViewing) return;
     try {
       const res = await fetch('api/chat/read', {
         method: 'POST', credentials: 'same-origin',
@@ -1456,7 +1459,9 @@
       const others = (state.posts || []).filter((p) => p.channel !== chatChannel);
       state.posts = [...others, ...data.posts];
       renderChat(effectiveMode(), false);
-      markChatRead(chatChannel);
+      if (!document.hidden && ((chatChannel === 'manager' && currentTab === 'manager') || (chatChannel !== 'manager' && currentTab === 'chat'))) {
+        markChatRead(chatChannel);
+      }
     } catch (e) { /* silent */ }
   }
 

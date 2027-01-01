@@ -2288,14 +2288,15 @@ def api_chat_read():
             "SELECT MAX(created_at) AS ts FROM posts WHERE channel=?",
             (channel,),
         ).fetchone()
-        ts = (row["ts"] if row and row["ts"] else now_kst().strftime("%Y-%m-%d %H:%M"))
-        conn.execute(
-            """INSERT INTO chat_reads (role, user_id, channel, last_read_ts)
-               VALUES (?, ?, ?, ?)
-               ON CONFLICT(role, user_id, channel) DO UPDATE SET last_read_ts=MAX(excluded.last_read_ts, chat_reads.last_read_ts)""",
-            (role, user_id, channel, ts),
-        )
-        conn.commit()
+        if row and row["ts"]:
+            ts = row["ts"]
+            conn.execute(
+                """INSERT INTO chat_reads (role, user_id, channel, last_read_ts)
+                   VALUES (?, ?, ?, ?)
+                   ON CONFLICT(role, user_id, channel) DO UPDATE SET last_read_ts=MAX(excluded.last_read_ts, chat_reads.last_read_ts)""",
+                (role, user_id, channel, ts),
+            )
+            conn.commit()
         counts = _compute_unread_counts(conn, role, user_id)
         return jsonify(ok=True, **counts)
     finally:
