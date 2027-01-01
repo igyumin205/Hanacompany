@@ -647,6 +647,7 @@
             <input type="checkbox" id="chatAnonChk" style="accent-color:#E5C878;"> 익명
           </label>
           <button type="button" id="chatPushBtn" title="알림/음소거" style="display:inline-flex;align-items:center;gap:4px;min-height:28px;padding:0 9px;border-radius:999px;border:1px solid rgba(229,200,120,0.42);background:rgba(229,200,120,0.12);color:#E5C878;font-size:11px;font-weight:800;cursor:pointer;white-space:nowrap;">🔔 알림</button>
+          <button type="button" id="chatPushTestBtn" title="테스트 알림" style="display:inline-flex;align-items:center;min-height:28px;padding:0 8px;border-radius:999px;border:1px solid rgba(255,255,255,0.2);background:rgba(255,255,255,0.06);color:#D1D5DB;font-size:11px;font-weight:700;cursor:pointer;white-space:nowrap;">테스트</button>
           <span style="display:inline-flex;align-items:center;gap:4px;font-size:11px;color:#86EFAC;font-weight:700;">
             <span style="width:6px;height:6px;border-radius:999px;background:#4ADE80;display:inline-block;"></span>실시간
           </span>
@@ -1375,6 +1376,19 @@
     if (btn && !btn.dataset.bound) {
       btn.dataset.bound = '1';
       btn.addEventListener('click', togglePushOrMute);
+    }
+    const testBtn = $('#chatPushTestBtn');
+    if (testBtn && !testBtn.dataset.bound) {
+      testBtn.dataset.bound = '1';
+      testBtn.addEventListener('click', async () => {
+        try {
+          toast('테스트 알림 발송 중...');
+          const res = await fetch('api/push/test', { method: 'POST', credentials: 'same-origin' });
+          const d = await res.json();
+          if (d.ok) toast(`테스트 알림 발송 완료! (${d.sent}대)`);
+          else toast(`알림 실패: ${d.error || (d.errors && d.errors.join(', ')) || '알 수 없음'}`);
+        } catch (e) { toast('테스트 요청 오류: ' + e.message); }
+      });
     }
     refreshUnreadBadges();
     if (!window._hcUnreadTimer) {

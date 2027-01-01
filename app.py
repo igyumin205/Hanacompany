@@ -2162,15 +2162,21 @@ def _spawn_push_for_post(channel, pid, author_name, body_preview, sender_role, s
                         },
                         data=payload,
                         vapid_private_key=priv,
-                        vapid_claims={"sub": "mailto:admin@hanacompany.local"},
+                        vapid_claims={"sub": "https://hanacompany-ops.onrender.com"},
+                        headers={"Urgency": "high"},
                         ttl=86400,
                     )
                 except WebPushException as ex:
                     resp = getattr(ex, "response", None)
-                    if resp is not None and resp.status_code in (404, 410):
+                    code = resp.status_code if resp is not None else 0
+                    body = (resp.text[:160] if resp is not None and getattr(resp, "text", None) else str(ex)[:160])
+                    conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('last_push_err', ?)", (f"{code}: {body}",))
+                    if code in (404, 410):
                         conn.execute("DELETE FROM push_subscriptions WHERE id=?", (s["id"],))
-                        conn.commit()
-                except Exception:
+                    conn.commit()
+                except Exception as ex:
+                    conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('last_push_err', ?)", (str(ex)[:160],))
+                    conn.commit()
                     continue
         finally:
             conn.close()
@@ -2197,6 +2203,68 @@ def api_push_config():
                 subscribed = True
                 muted = bool(row["muted"])
         return jsonify(ok=True, enabled=bool(pub and priv), publicKey=pub, subscribed=subscribed, muted=muted)
+    finally:
+        conn.close()
+
+
+@app.post("/api/push/test")
+def api_push_test():
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role or not user_id:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    try:
+        from pywebpush import webpush, WebPushException
+    except Exception as ex:
+        return jsonify(ok=False, error=f"pywebpush 미설치: {ex}"), 500
+    conn = get_conn()
+    try:
+        pub, priv = _get_vapid_keys(conn)
+        if not pub or not priv:
+            return jsonify(ok=False, error="VAPID 키 생성 실패"), 500
+        subs = conn.execute(
+            "SELECT id, endpoint, p256dh, auth FROM push_subscriptions WHERE role=? AND user_id=?",
+            (role, user_id),
+        ).fetchall()
+        if not subs:
+            return jsonify(ok=False, error="이 계정에 등록된 알림 기기가 없습니다. '🔔 알림 켜기'를 먼저 눌러 주세요."), 400
+        sent = 0
+        errs = []
+        payload = json.dumps({
+            "title": "하나컴퍼니 · 테스트 알림",
+            "body": "알림이 정상적으로 연결되었습니다! 🎉",
+            "badge": 1,
+            "channel": "meeting",
+            "url": "/?tab=chat",
+            "tag": "hc-test",
+            "silent": False,
+        }, ensure_ascii=False)
+        for s in subs:
+            try:
+                webpush(
+                    subscription_info={
+                        "endpoint": s["endpoint"],
+                        "keys": {"p256dh": s["p256dh"], "auth": s["auth"]},
+                    },
+                    data=payload,
+                    vapid_private_key=priv,
+                    vapid_claims={"sub": "https://hanacompany-ops.onrender.com"},
+                    headers={"Urgency": "high"},
+                    ttl=60,
+                )
+                sent += 1
+            except WebPushException as ex:
+                resp = getattr(ex, "response", None)
+                code = resp.status_code if resp is not None else 0
+                txt = (resp.text[:120] if resp is not None and getattr(resp, "text", None) else str(ex)[:120])
+                errs.append(f"{code}: {txt}")
+                if code in (404, 410):
+                    conn.execute("DELETE FROM push_subscriptions WHERE id=?", (s["id"],))
+                    conn.commit()
+            except Exception as ex:
+                errs.append(str(ex)[:120])
+        return jsonify(ok=sent > 0, sent=sent, errors=errs)
     finally:
         conn.close()
 
