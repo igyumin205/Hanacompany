@@ -265,13 +265,9 @@
     display: none !important;
   }
   .chat-composer {
-    position: fixed;
-    left: 10px;
-    right: 10px;
-    margin: 0 auto;
-    max-width: 660px;
-    bottom: calc(64px + env(safe-area-inset-bottom));
-    z-index: 35;
+    position: relative;
+    width: 100%;
+    margin-top: 8px;
     display: flex;
     align-items: center;
     gap: 6px;
@@ -279,11 +275,6 @@
     border-radius: 14px;
     background: #15171C;
     border: 1px solid rgba(229,200,120,0.34);
-    box-shadow: 0 -4px 18px rgba(0,0,0,0.38);
-    pointer-events: auto;
-  }
-  body.kb-open .chat-composer {
-    bottom: 6px;
   }
   #chatMsgInput { pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; }
   .tab-btn { position: relative; }
@@ -325,9 +316,6 @@
     transition: opacity 0.24s ease;
   }
   .tabbar-backdrop.open { opacity: 1; pointer-events: auto; }
-  body.kb-open #tabbar, body.kb-open #tabbarBackdrop { display: none !important; }
-  body.kb-open #chatFeed { max-height: 52vh; }
-  body.kb-open { padding-bottom: 12px !important; }
   .tabbar-inner { width: 100%; max-width: 680px; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .tabbar-inner.member-tabs { grid-template-columns: repeat(3, minmax(0, 1fr)); }
   .tab-btn {
@@ -3660,38 +3648,6 @@
   $('#chatMsgInput').addEventListener('keydown', (e) => {
     if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChatMessage(); }
   });
-  let _kbBlurTimer = null;
-  function _syncComposerToViewport() {
-    const comp = $('#chatComposer');
-    if (!comp || !window.visualViewport) return;
-    if (!document.body.classList.contains('kb-open')) {
-      comp.style.bottom = '';
-      return;
-    }
-    const vv = window.visualViewport;
-    const kbH = Math.max(0, window.innerHeight - vv.height - vv.offsetTop);
-    comp.style.bottom = (kbH + 6) + 'px';
-  }
-  if (window.visualViewport) {
-    window.visualViewport.addEventListener('resize', _syncComposerToViewport);
-    window.visualViewport.addEventListener('scroll', _syncComposerToViewport);
-  }
-  $('#chatMsgInput').addEventListener('focus', () => {
-    if (_kbBlurTimer) { clearTimeout(_kbBlurTimer); _kbBlurTimer = null; }
-    document.body.classList.add('kb-open');
-    setTabbarOpen(false);
-    setTimeout(() => {
-      _syncComposerToViewport();
-      const f = $('#chatFeed'); if (f) f.scrollTop = f.scrollHeight;
-    }, 120);
-    setTimeout(_syncComposerToViewport, 320);
-  });
-  $('#chatMsgInput').addEventListener('blur', () => {
-    _kbBlurTimer = setTimeout(() => {
-      document.body.classList.remove('kb-open');
-      _syncComposerToViewport();
-    }, 140);
-  });
   $('#chatSendBtn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
   });
@@ -3701,22 +3657,7 @@
       if (e.target.closest('button, img, input, textarea, a')) return;
       if (document.activeElement === $('#chatMsgInput')) $('#chatMsgInput').blur();
     });
-    let _touchStartY = 0;
-    _chatFeedEl.addEventListener('touchstart', (e) => {
-      if (e.touches && e.touches[0]) _touchStartY = e.touches[0].clientY;
-    }, { passive: true });
-    _chatFeedEl.addEventListener('touchmove', (e) => {
-      if (!document.body.classList.contains('kb-open')) return;
-      if (e.touches && e.touches[0] && (e.touches[0].clientY - _touchStartY) > 28) {
-        $('#chatMsgInput').blur();
-      }
-    }, { passive: true });
   }
-  document.addEventListener('click', (e) => {
-    if (!document.body.classList.contains('kb-open')) return;
-    if (e.target.closest('#chatComposer, #chatMsgInput, #chatSendBtn, #chatPhotoBtn, #chatImgInput')) return;
-    $('#chatMsgInput').blur();
-  });
   $('#chatPhotoBtn').addEventListener('click', () => $('#chatImgInput').click());
   $('#chatImgClearBtn').addEventListener('click', () => {
     chatPendingImage = '';
