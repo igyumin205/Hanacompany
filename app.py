@@ -343,6 +343,24 @@ def _init_db_uncached():
             conn.execute("ALTER TABLE promotions ADD COLUMN branch TEXT NOT NULL DEFAULT '전체'")
         if promo_cols and "metric" not in promo_cols:
             conn.execute("ALTER TABLE promotions ADD COLUMN metric TEXT NOT NULL DEFAULT 'manual'")
+        # 2027-01-02 규민님 확정: 퀵비(quick_fee)를 최종 마감정산에서 차감한다.
+        # 기존 건 중 quick_fee != 0 인 건만 final_sum 컬럼만 안전하게 재계산한다(다른 컬럼 불변).
+        qf_done = conn.execute("SELECT v FROM meta WHERE k='quickfee_in_final_v1'").fetchone()
+        if not qf_done:
+            qf_rows = conn.execute(
+                """SELECT id, after_tax, cash, used_phone, grade, quick_fee, next_pay,
+                          extra_subsidy, dealer_subsidy, final_sum
+                   FROM daily_closes WHERE quick_fee != 0"""
+            ).fetchall()
+            for qr in qf_rows:
+                new_final = (
+                    qr["after_tax"] + qr["cash"] + qr["used_phone"] - qr["grade"]
+                    - qr["quick_fee"] - qr["next_pay"]
+                    + int(qr["extra_subsidy"] or 0) + int(qr["dealer_subsidy"] or 0)
+                )
+                if new_final != qr["final_sum"]:
+                    conn.execute("UPDATE daily_closes SET final_sum=? WHERE id=?", (new_final, qr["id"]))
+            conn.execute("INSERT OR REPLACE INTO meta (k, v) VALUES ('quickfee_in_final_v1', '1')")
         cur = conn.execute("SELECT v FROM meta WHERE k='initialized'").fetchone()
         if not cur:
             seed_samples(conn)
@@ -479,9 +497,9 @@ def calc_daily_close(d):
     gross = usim + rb + extra + free + addon
     # Exact Excel match: positive gross -> 85% after tax; negative refund/clawback stays 100% verbatim
     after_tax = round(gross * 0.85) if gross > 0 else gross
-    # 원본 엑셀 AA(합계) 수식 = U+V+W-X-Z (세금뗀후 + 현금 + 중고폰 - 그레이드 - 익월대납).
-    # 엑셀 Y열 '퀵비'(quick_fee)는 입력·보관하지만 AA 수식에는 포함되지 않아 기존 계산을 그대로 유지한다.
-    final_sum = after_tax + cash + used_phone - grade - next_pay
+    # 2027-01-02 규민님 확정: 최종 마감정산 = 세금뗀후 + 현금 + 중고폰 - 그레이드 - 퀵비 - 익월대납.
+    # (원본 엑셀 AA 수식 =U+V+W-X-Z 에는 Y열 퀵비가 빠져 있었으나, 앱에서는 퀵비를 차감하기로 확정)
+    final_sum = after_tax + cash + used_phone - grade - quick_fee - next_pay
     return usim, rb, extra, free, addon, cash, used_phone, grade, quick_fee, next_pay, gross, after_tax, final_sum
 
 
@@ -2690,8 +2708,8 @@ def api_recalc_daily_close():
             keys = r.keys()
             extra_sub = int(r["extra_subsidy"] or 0) if "extra_subsidy" in keys else 0
             dealer_sub = int(r["dealer_subsidy"] or 0) if "dealer_subsidy" in keys else 0
-            # 저장(/api/daily-close)과 동일한 공식. 퀵비(quick_fee)는 엑셀 AA 수식처럼 최종합계에 넣지 않는다.
-            final_sum = after_tax + r["cash"] + r["used_phone"] - r["grade"] - r["next_pay"] + extra_sub + dealer_sub
+            # 저장(/api/daily-close)과 동일한 공식. 퀵비(quick_fee)는 차감한다.
+            final_sum = after_tax + r["cash"] + r["used_phone"] - r["grade"] - int(r["quick_fee"] or 0) - r["next_pay"] + extra_sub + dealer_sub
             conn.execute(
                 "UPDATE daily_closes SET gross=?, after_tax=?, final_sum=? WHERE id=?",
                 (gross, after_tax, final_sum, r["id"]),

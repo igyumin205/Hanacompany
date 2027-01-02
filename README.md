@@ -110,10 +110,10 @@ curl -b cookies.txt -H 'Content-Type: application/json' \
 
 - `mode: "merge"` — 기존 데이터 유지, 같은 id/이름/동일 일마감 건은 갱신(중복 생성 안 됨)
 - `mode: "replace"` — payload에 들어 있는 항목(`staff`, `dailyCloses`, `payroll`, `pnl`, `paybacks`, `schedules`, `meetings`, `posts`)만 비우고 새로 채움
-- `dailyCloses`의 `gross` / `afterTax` / `finalSum`은 서버가 엑셀 수식대로 자동 계산합니다:
+- `dailyCloses`의 `gross` / `afterTax` / `finalSum`은 서버가 자동 계산합니다:
   - `gross = usim + rb + extra + free + addon`
   - `afterTax = round(gross * 0.85)` (gross > 0일 때, 아니면 gross 그대로 — 마이너스 건은 100%)
-  - `finalSum (AA 최종 마감정산) = afterTax + cash + usedPhone - grade - nextPay`
+  - `finalSum (최종 마감정산) = afterTax + cash + usedPhone - grade - quickFee - nextPay + extraSubsidy + dealerSubsidy` (2027-01-02부터 퀵비도 차감)
 - `일마감`에서 `익월대납(nextPay)`을 입력하면(계좌 `bankAccount` 포함) `페이백 정리`에 `pb_dc_<일마감 id>` 행이 자동으로 생성·갱신되고, 0으로 바꾸면 삭제됩니다. 일마감 건을 삭제하면 연결된 페이백 행도 함께 삭제됩니다.
 - 기존 데이터 보정용 사장님 전용 보조 라우트: `POST /api/admin/recalc-daily-close` (모든 일마감 AA 수식 재계산), `POST /api/admin/sync-nextpay` (기존 익월대납 건을 페이백 정리로 일괄 동기화).
 - `페이백 정리` 화면은 매장별 총 건수·총액과 **다계좌 CSV 저장**(은행 대량이체 5열: `은행, 계좌번호, 금액, 고객명, 주식회사 하나컴퍼니`), **목록 복사**를 제공합니다.

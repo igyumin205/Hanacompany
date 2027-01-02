@@ -747,7 +747,7 @@
           </div>
           <span id="dcBranchBadge" class="badge" style="background:rgba(255,255,255,0.16);color:#fff;">전체 4매장</span>
         </div>
-        <p class="hero-label">최종 마감정산 (세금85%+현금+중고폰-그레이드-익월대납)</p>
+        <p class="hero-label">최종 마감정산 (세금85%+현금+중고폰-그레이드-퀵비-익월대납)</p>
         <p class="hero-total"><span id="dcAfterTaxTotal">0</span><small>원</small></p>
         <div class="hero-grid">
           <div class="hero-stat">
@@ -1927,7 +1927,7 @@
           <span style="color:var(--quiet);">최종 마감정산</span>
           <b style="color:#E5C878;">${fmt(r.finalSum)}원</b>
         </div>
-        ${r.quickFee ? `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;margin-top:2px;color:var(--quiet);font-variant-numeric:tabular-nums;"><span>퀵비 (참고)</span><span>${fmt(r.quickFee)}원</span></div>` : ''}
+        ${r.quickFee ? `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;margin-top:2px;color:var(--quiet);font-variant-numeric:tabular-nums;"><span>퀵비 (차감)</span><span>${fmt(r.quickFee)}원</span></div>` : ''}
       </div>`).join('') : `<div class="empty" style="padding:16px 0;">이 달 등록된 개통 건이 없어요.</div>`;
     openSheet(`
       <div class="sheet-head">
@@ -1938,7 +1938,7 @@
         <div class="calc-line"><span>조회 범위</span><strong>${esc(dcBranch === 'ALL' ? '전체 4매장' : dcBranch)} (${totCount}건 · 거래처 ${rows.length}곳)</strong></div>
         <div class="calc-line"><span>총정산 합계</span><strong>${fmt(totGross)}원</strong></div>
         <div class="calc-line"><span>세금 85% 합계</span><strong>${fmt(totAfter)}원</strong></div>
-        <div class="calc-line" style="opacity:0.85;"><span>퀵비 합계 (참고)</span><strong>${fmt(totQuick)}원</strong></div>
+        <div class="calc-line"><span>퀵비 합계 (차감)</span><strong>${fmt(totQuick)}원</strong></div>
         <div class="calc-line total"><span>최종 마감정산 합계</span><span>${fmt(totFinal)}원</span></div>
       </div>
       <div style="max-height:46vh;overflow-y:auto;margin-bottom:12px;">${rowsHtml}</div>
@@ -1992,9 +1992,9 @@
         <div class="calc-line"><span>+ 현금 (V)</span><strong>+${fmt(cashSum)}원</strong></div>
         <div class="calc-line"><span>+ 중고폰 (W)</span><strong>+${fmt(usedSum)}원</strong></div>
         <div class="calc-line"><span>- 그레이드 (X)</span><strong>-${fmt(gradeSum)}원</strong></div>
+        <div class="calc-line"><span>- 퀵비 (Y)</span><strong>${quickSum < 0 ? '+' : (quickSum > 0 ? '-' : '')}${fmt(Math.abs(quickSum))}원</strong></div>
         <div class="calc-line"><span>- 익월대납 (Z)</span><strong>-${fmt(nextPaySum)}원</strong></div>
         <div class="calc-line total"><span>최종 마감정산 (AA)</span><span>${fmt(finalSum)}원</span></div>
-        <div class="calc-line" style="opacity:0.85;"><span>· 참고) 퀵비 합계 (Y · AA 미포함)</span><strong>${fmt(quickSum)}원</strong></div>
       </div>
       <div class="calc-box" style="margin-bottom:14px;">
         <div style="font-size:13px;font-weight:700;margin-bottom:6px;">매장별 따로 뺄 세금 (15%)</div>
@@ -2009,7 +2009,7 @@
         + `세금 85% 반영: ${fmt(afterTaxSum)}원\n`
         + `★ 따로 뺄 세금(15%): ${fmt(taxHoldSum)}원\n`
         + `최종 마감정산(AA): ${fmt(finalSum)}원\n`
-        + `퀵비 합계(참고): ${fmt(quickSum)}원`;
+        + `퀵비 합계(차감): ${fmt(quickSum)}원`;
       openCopySheet(`${currentMonth} 세금 적립 내역`, txt);
     });
   }
@@ -2171,13 +2171,15 @@
       const v = readDc();
       const gross = v.usim + v.rb + v.extra + v.free + v.addon;
       const afterTax = gross > 0 ? Math.round(gross * 0.85) : gross;
-      const finalSum = afterTax + v.cash + v.usedPhone - v.grade - v.nextPay + (v.extraSubsidy || 0) + (v.dealerSubsidy || 0);
+      const finalSum = afterTax + v.cash + v.usedPhone - v.grade - (v.quickFee || 0) - v.nextPay + (v.extraSubsidy || 0) + (v.dealerSubsidy || 0);
+      const qf = v.quickFee || 0;
+      const qfSign = qf > 0 ? '-' : (qf < 0 ? '+' : '');
       $('#dcCalcPreview').innerHTML = `
         <div class="calc-line"><span>총정산 (유심+R/B+추가+프리+부가)</span><strong>${fmt(gross)}원</strong></div>
         <div class="calc-line"><span>세금 뗀 후 (× 85%)</span><strong>${fmt(afterTax)}원</strong></div>
         <div class="calc-line"><span>추가지원금 · 유통망지원금</span><strong>${fmt((v.extraSubsidy || 0) + (v.dealerSubsidy || 0))}원</strong></div>
-        <div class="calc-line total"><span>최종 마감정산</span><span>${fmt(finalSum)}원</span></div>
-        <div class="calc-line" style="opacity:0.8;"><span>퀵비 (참고 · 엑셀 AA 합계 미포함)</span><strong>${fmt(v.quickFee || 0)}원</strong></div>`;
+        <div class="calc-line"><span>- 퀵비 (Y · 차감)</span><strong>${qfSign}${fmt(Math.abs(qf))}원</strong></div>
+        <div class="calc-line total"><span>최종 마감정산</span><span>${fmt(finalSum)}원</span></div>`;
     };
     updDc();
     ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext','#dcExtraSub','#dcDealerSub'].forEach((id) => $(id).addEventListener('input', updDc));
