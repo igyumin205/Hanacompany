@@ -269,14 +269,15 @@
     width: 100%;
     margin-top: 8px;
     display: flex;
-    align-items: center;
+    align-items: flex-end;
     gap: 6px;
     padding: 5px 6px;
     border-radius: 14px;
     background: #15171C;
     border: 1px solid rgba(229,200,120,0.34);
+    box-sizing: border-box;
   }
-  #chatMsgInput { pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; }
+  #chatMsgInput { pointer-events: auto !important; user-select: text !important; -webkit-user-select: text !important; resize: none; overflow-y: auto; max-height: 120px; box-sizing: border-box; white-space: pre-wrap; overflow-wrap: break-word; }
   .tab-btn { position: relative; }
   .nav-badge {
     position: absolute; top: 3px; right: 14px;
@@ -541,7 +542,8 @@
 
   <div id="loadingBox" class="empty">불러오는 중입니다…</div>
   <div id="offlineBox" class="empty" style="display:none;">
-    서버에 연결할 수 없습니다.<br>잠시 후 다시 시도해 주세요.
+    <div>서버에 연결할 수 없습니다.<br>잠시 후 다시 시도해 주세요.</div>
+    <button type="button" class="btn btn-sm btn-key" id="offlineRetryBtn" style="margin-top:12px;">다시 시도</button>
   </div>
 
   <!-- EMPLOYEE UNBOUND CLAIM SCREEN -->
@@ -666,7 +668,7 @@
       <div id="chatComposer" class="chat-composer">
         <input type="file" id="chatImgInput" accept="image/*" style="display:none;">
         <button type="button" id="chatPhotoBtn" title="사진 올리기" style="width:34px;height:34px;border-radius:9px;border:1px solid rgba(229,200,120,0.25);background:rgba(229,200,120,0.10);color:#E5C878;font-size:16px;display:inline-flex;align-items:center;justify-content:center;cursor:pointer;flex-shrink:0;">📷</button>
-        <input type="text" id="chatMsgInput" placeholder="메시지 입력..." autocomplete="off" style="flex:1;min-width:0;height:38px;border:none;outline:none;background:transparent;color:#F5F6FA !important;-webkit-text-fill-color:#F5F6FA !important;caret-color:#E5C878;font-size:16px;padding:0 6px;-webkit-appearance:none;appearance:none;">
+        <textarea rows="1" id="chatMsgInput" placeholder="메시지 입력..." autocomplete="off" enterkeyhint="enter" aria-label="메시지 입력" style="flex:1;min-width:0;min-height:38px;max-height:120px;border:none;outline:none;background:transparent;color:#F5F6FA !important;-webkit-text-fill-color:#F5F6FA !important;caret-color:#E5C878;font-family:inherit;font-size:16px;line-height:1.35;padding:8px 6px;margin:0;-webkit-appearance:none;appearance:none;resize:none;overflow-y:auto;display:block;box-sizing:border-box;"></textarea>
         <button type="button" id="chatSendBtn" style="height:34px;padding:0 13px;border:none;border-radius:9px;background:linear-gradient(135deg,#F5E1A4,#E5C878);color:#111214;font-size:13px;font-weight:800;cursor:pointer;flex-shrink:0;">전송</button>
       </div>
     </section>
@@ -963,6 +965,41 @@
   const fmt = (n) => Math.round(Number(n) || 0).toLocaleString('ko-KR');
   const esc = (s) => String(s ?? '').replace(/[&<>"']/g, (c) => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 
+  // 모든 요청에 타임아웃을 줘서 네트워크가 멈췄을 때 "불러오는 중" 화면이 무한 대기하지 않게 한다.
+  function fetchTimeout(url, opts = {}, ms = 15000) {
+    const ctrl = new AbortController();
+    const timer = setTimeout(() => { try { ctrl.abort(); } catch (e) {} }, ms);
+    const o = { ...opts };
+    delete o.timeoutMs;
+    o.signal = ctrl.signal;
+    return fetch(url, o).catch((err) => {
+      if (err && err.name === 'AbortError') {
+        const e = new Error('서버 응답이 느려요. 잠시 후 다시 시도해 주세요.');
+        e.timeout = true;
+        throw e;
+      }
+      if (err instanceof TypeError) {
+        const e = new Error('서버에 연결할 수 없습니다. 인터넷 연결을 확인해 주세요.');
+        e.network = true;
+        throw e;
+      }
+      throw err;
+    }).finally(() => clearTimeout(timer));
+  }
+  // 목록 API는 base64 사진 본문 대신 hasImage/imageVer 만 내려준다. 사진은 전용 URL 로 불러온다.
+  function postImgUrl(p) {
+    if (!p) return '';
+    if (p.imageData) return p.imageData;
+    if (!p.hasImage) return '';
+    return `api/posts/${encodeURIComponent(p.id)}/image?v=${encodeURIComponent(p.imageVer || p.createdAt || '')}`;
+  }
+  function meetImgUrl(m) {
+    if (!m) return '';
+    if (m.imageData) return m.imageData;
+    if (!m.hasImage) return '';
+    return `api/meetings/${encodeURIComponent(m.id)}/image?v=${encodeURIComponent(m.imageVer || m.date || '')}`;
+  }
+
   function toast(msg) {
     const t = $('#toast');
     t.textContent = msg;
@@ -1063,11 +1100,11 @@
     el.style.display = 'block';
   }
   async function postJson(path, body) {
-    const res = await fetch(path, {
+    const res = await fetchTimeout(path, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body || {})
-    });
+    }, 20000);
     const data = await res.json().catch(() => ({}));
     if (!res.ok) throw new Error(data.error || '요청을 처리하지 못했습니다.');
     return data;
@@ -1105,16 +1142,20 @@
     };
     showLoginOverlay();
     setLoginTab('staff');
+    stopChatPolling();
     try { sessionStorage.removeItem('hc_tab'); } catch (e) {}
     toast('로그아웃했어요');
   }
 
   async function apiFetch(path, opts = {}) {
     const url = path.startsWith('/') ? path : '/' + path;
-    const res = await fetch(url, {
+    const timeoutMs = Number(opts.timeoutMs) || 30000;
+    const fetchOpts = { ...opts };
+    delete fetchOpts.timeoutMs;
+    const res = await fetchTimeout(url, {
       headers: { 'Content-Type': 'application/json' },
-      ...opts
-    });
+      ...fetchOpts
+    }, timeoutMs);
     const data = await res.json().catch(() => ({}));
     if (res.status === 401) {
       const err = new Error(data.error || '로그인이 필요합니다.');
@@ -1127,20 +1168,38 @@
     return data;
   }
 
-  async function loadData() {
-    try {
-      const data = await apiFetch(`api/me?month=${encodeURIComponent(currentMonth)}`);
-      state = { ...state, ...data };
-      $('#loadingBox').style.display = 'none';
-      $('#offlineBox').style.display = 'none';
-      renderAll();
-    } catch (e) {
-      $('#loadingBox').style.display = 'none';
-      if (e && e.authRequired) return;
-      $('#mainApp').style.display = 'none';
-      $('#tabbar').style.display = 'none';
-      $('#offlineBox').style.display = 'block';
+  let lastLoadedAt = 0;
+  let loadInFlight = null;
+  let loadAgain = false;
+  function loadData() {
+    // 여러 버튼·포그라운드 전환이 겹쳐도 /api/me 요청은 하나만 진행한다(중복 로딩/버벅임 방지).
+    if (loadInFlight) {
+      loadAgain = true;
+      return loadInFlight;
     }
+    loadInFlight = (async () => {
+      try {
+        const data = await apiFetch(`api/me?month=${encodeURIComponent(currentMonth)}`, { timeoutMs: 25000 });
+        state = { ...state, ...data };
+        lastLoadedAt = Date.now();
+        $('#loadingBox').style.display = 'none';
+        $('#offlineBox').style.display = 'none';
+        renderAll();
+      } catch (e) {
+        $('#loadingBox').style.display = 'none';
+        if (e && e.authRequired) return;
+        $('#mainApp').style.display = 'none';
+        $('#tabbar').style.display = 'none';
+        $('#offlineBox').style.display = 'block';
+      } finally {
+        loadInFlight = null;
+        if (loadAgain) {
+          loadAgain = false;
+          setTimeout(loadData, 0);
+        }
+      }
+    })();
+    return loadInFlight;
   }
 
   function openSheet(html) {
@@ -1331,14 +1390,22 @@
     lastUnreadTotal = total;
   }
 
+  let unreadBusy = false;
+  function startUnreadPolling() {
+    if (!window._hcUnreadTimer) window._hcUnreadTimer = setInterval(refreshUnreadBadges, 15000);
+  }
+  function stopUnreadPolling() {
+    if (window._hcUnreadTimer) { clearInterval(window._hcUnreadTimer); window._hcUnreadTimer = null; }
+  }
   async function refreshUnreadBadges() {
-    if (document.hidden) return;
+    if (document.hidden || unreadBusy || !callerIsLoggedIn()) return;
+    unreadBusy = true;
     try {
-      const res = await fetch('api/chat/unread', { credentials: 'same-origin' });
+      const res = await fetchTimeout('api/chat/unread', { credentials: 'same-origin' }, 10000);
       if (!res.ok) return;
       const d = await res.json();
       if (d.ok) applyUnreadBadges(d);
-    } catch (e) {}
+    } catch (e) {} finally { unreadBusy = false; }
   }
 
   async function markChatRead(ch) {
@@ -1346,11 +1413,11 @@
     const isViewing = (ch === 'manager' && currentTab === 'manager') || (ch !== 'manager' && currentTab === 'chat' && chatChannel === ch);
     if (!isViewing) return;
     try {
-      const res = await fetch('api/chat/read', {
+      const res = await fetchTimeout('api/chat/read', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ channel: ch })
-      });
+      }, 10000);
       if (!res.ok) return;
       const d = await res.json();
       if (d.ok) applyUnreadBadges(d);
@@ -1359,7 +1426,7 @@
 
   async function initPushConfig() {
     try {
-      const res = await fetch('api/push/config', { credentials: 'same-origin' });
+      const res = await fetchTimeout('api/push/config', { credentials: 'same-origin' }, 10000);
       if (res.ok) {
         const d = await res.json();
         pushState.enabled = !!d.enabled;
@@ -1383,7 +1450,7 @@
       testBtn.addEventListener('click', async () => {
         try {
           toast('테스트 알림 발송 중...');
-          const res = await fetch('api/push/test', { method: 'POST', credentials: 'same-origin' });
+          const res = await fetchTimeout('api/push/test', { method: 'POST', credentials: 'same-origin' }, 30000);
           const d = await res.json();
           if (d.ok) toast(`테스트 알림 발송 완료! (${d.sent}대)`);
           else toast(`알림 실패: ${d.error || (d.errors && d.errors.join(', ')) || '알 수 없음'}`);
@@ -1391,9 +1458,7 @@
       });
     }
     refreshUnreadBadges();
-    if (!window._hcUnreadTimer) {
-      window._hcUnreadTimer = setInterval(refreshUnreadBadges, 12000);
-    }
+    startUnreadPolling();
   }
 
   async function togglePushOrMute() {
@@ -1416,11 +1481,11 @@
           userVisibleOnly: true,
           applicationServerKey: urlBase64ToUint8Array(pushState.publicKey)
         });
-        const r = await fetch('api/push/subscribe', {
+        const r = await fetchTimeout('api/push/subscribe', {
           method: 'POST', credentials: 'same-origin',
           headers: { 'Content-Type': 'application/json' },
           body: JSON.stringify({ subscription: sub.toJSON() })
-        });
+        }, 20000);
         if (r.ok) {
           pushState.subscribed = true;
           pushState.muted = false;
@@ -1437,11 +1502,11 @@
     localStorage.setItem('hc_push_muted', pushState.muted ? '1' : '0');
     renderPushBtn();
     try {
-      await fetch('api/push/mute', {
+      await fetchTimeout('api/push/mute', {
         method: 'POST', credentials: 'same-origin',
         headers: { 'Content-Type': 'application/json' },
         body: JSON.stringify({ muted: pushState.muted })
-      });
+      }, 10000);
     } catch (e) {}
     toast(pushState.muted ? '음소거했어요 🔇 (알림·소리 OFF)' : '알림 소리를 켰어요 🔔');
   }
@@ -1451,32 +1516,43 @@
   let chatPendingImage = '';
   let chatPollTimer = null;
   let lastChatSig = '';
+  let chatPollBusy = false;
+  let chatRequestSeq = 0;
+  let chatAppliedSeq = 0;
 
   function startChatPolling() {
     stopChatPolling();
-    pollChatOnce();
-    chatPollTimer = setInterval(pollChatOnce, 5000);
+    loadChatMessages(false);
+    chatPollTimer = setInterval(() => loadChatMessages(false), 5000);
   }
   function stopChatPolling() {
     if (chatPollTimer) { clearInterval(chatPollTimer); chatPollTimer = null; }
   }
-  async function pollChatOnce() {
+  async function loadChatMessages(force) {
     if ((currentTab !== 'chat' && currentTab !== 'manager') || document.hidden) return;
+    if (!force && chatPollBusy) return;
+    const ch = chatChannel;
+    const seq = ++chatRequestSeq;
+    chatPollBusy = true;
     try {
-      const res = await fetch(`api/posts?channel=${encodeURIComponent(chatChannel)}`, { credentials: 'same-origin' });
+      const res = await fetchTimeout(`api/posts?channel=${encodeURIComponent(ch)}`, { credentials: 'same-origin' }, 12000);
       if (!res.ok) return;
       const data = await res.json();
       if (!data.ok || !Array.isArray(data.posts)) return;
-      const sig = data.posts.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}:${p.status || ''}`).join('|');
+      if (seq < chatAppliedSeq) return; // 더 새 응답이 이미 반영됨
+      if (ch !== chatChannel) return; // 그 사이 채널을 바꿈
+      if (currentTab !== 'chat' && currentTab !== 'manager') return;
+      chatAppliedSeq = seq;
+      const sig = data.posts.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}:${p.status || ''}:${p.imageVer || ''}:${p.hasImage ? 1 : 0}`).join('|');
       if (sig === lastChatSig) return;
       lastChatSig = sig;
-      const others = (state.posts || []).filter((p) => p.channel !== chatChannel);
+      const others = (state.posts || []).filter((p) => p.channel !== ch);
       state.posts = [...others, ...data.posts];
       renderChat(effectiveMode(), false);
-      if (!document.hidden && ((chatChannel === 'manager' && currentTab === 'manager') || (chatChannel !== 'manager' && currentTab === 'chat'))) {
-        markChatRead(chatChannel);
-      }
-    } catch (e) { /* silent */ }
+      if (!document.hidden) markChatRead(ch);
+    } catch (e) { /* silent */ } finally {
+      if (seq === chatRequestSeq) chatPollBusy = false;
+    }
   }
 
   function renderChat(mode, scrollToBottom) {
@@ -1500,7 +1576,7 @@
     const list = (state.posts || [])
       .filter((p) => p.channel === chatChannel)
       .sort((a, b) => String(a.createdAt || '').localeCompare(String(b.createdAt || '')) || String(a.id || '').localeCompare(String(b.id || '')));
-    lastChatSig = list.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}:${p.status || ''}`).join('|');
+    lastChatSig = list.map((p) => `${p.id}:${p.createdAt}:${(p.body||'').length}:${p.unreadCount ?? ''}:${p.status || ''}:${p.imageVer || ''}:${p.hasImage ? 1 : 0}`).join('|');
 
     const wasNearBottom = (feed.scrollHeight - feed.scrollTop - feed.clientHeight) < 80;
     let lastDate = '';
@@ -1528,15 +1604,16 @@
       const bubbleStyle = isMine
         ? 'background:linear-gradient(135deg,#F0D992,#E5C878);color:#111214;border-radius:14px 4px 14px 14px;'
         : 'background:#1E2028;color:#F3F4F6;border:1px solid rgba(255,255,255,0.09);border-radius:4px 14px 14px 14px;';
-      const imgHtml = p.imageData ? `<img src="${esc(p.imageData)}" alt="사진" data-chat-img="${esc(p.id)}" style="max-width:200px;width:100%;border-radius:10px;display:block;cursor:pointer;${rawBody ? 'margin-bottom:5px;' : ''}">` : '';
-      const txtHtml = rawBody ? `<span style="display:block;white-space:pre-wrap;">${esc(rawBody)}</span>` : '';
+      const imgSrc = postImgUrl(p);
+      const imgHtml = imgSrc ? `<img src="${esc(imgSrc)}" alt="사진" loading="lazy" data-chat-img="${esc(p.id)}" style="max-width:200px;width:100%;border-radius:10px;display:block;cursor:pointer;${rawBody ? 'margin-bottom:5px;' : ''}">` : '';
+      const txtHtml = rawBody ? `<span style="display:block;white-space:pre-wrap;overflow-wrap:anywhere;">${esc(rawBody)}</span>` : '';
       const uCnt = (typeof p.unreadCount === 'number' && p.unreadCount > 0) ? p.unreadCount : 0;
       const unreadHtml = uCnt > 0
         ? (mode === 'owner'
           ? `<button type="button" data-chat-readers="${esc(p.id)}" title="읽음 확인" style="background:none;border:none;color:#E5C878;font-size:10px;font-weight:800;padding:0;cursor:pointer;line-height:1;">${uCnt}</button>`
           : `<span style="color:#E5C878;font-size:10px;font-weight:800;line-height:1;">${uCnt}</span>`)
         : '';
-      return `${dateDivider}<div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};max-width:100%;"><div style="font-size:10.5px;font-weight:700;color:${isBoss ? '#E5C878' : '#C4C9D4'};margin:0 4px 2px;">${esc(authorLabel)}</div><div style="display:flex;align-items:flex-end;gap:5px;max-width:85%;flex-direction:${isMine ? 'row-reverse' : 'row'};"><div style="${bubbleStyle}display:inline-block;width:fit-content;max-width:100%;padding:${p.imageData && !rawBody ? '3px' : '6px 10px'};font-size:13px;line-height:1.35;word-break:break-word;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${imgHtml}${txtHtml}</div><div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};gap:2px;flex-shrink:0;">${unreadHtml}${canDel ? `<button type="button" data-chat-del="${esc(p.id)}" style="background:none;border:none;color:#F87171;font-size:9.5px;font-weight:700;padding:0;cursor:pointer;line-height:1.1;">삭제</button>` : ''}<span style="font-size:9.5px;color:var(--quiet);line-height:1;">${esc(hm)}</span></div></div>${suggestCheckHtml}</div>`;
+      return `${dateDivider}<div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};max-width:100%;"><div style="font-size:10.5px;font-weight:700;color:${isBoss ? '#E5C878' : '#C4C9D4'};margin:0 4px 2px;">${esc(authorLabel)}</div><div style="display:flex;align-items:flex-end;gap:5px;max-width:85%;flex-direction:${isMine ? 'row-reverse' : 'row'};"><div style="${bubbleStyle}display:inline-block;width:fit-content;max-width:100%;padding:${imgSrc && !rawBody ? '3px' : '6px 10px'};font-size:13px;line-height:1.35;word-break:break-word;overflow-wrap:anywhere;box-shadow:0 2px 6px rgba(0,0,0,0.2);">${imgHtml}${txtHtml}</div><div style="display:flex;flex-direction:column;align-items:${isMine ? 'flex-end' : 'flex-start'};gap:2px;flex-shrink:0;">${unreadHtml}${canDel ? `<button type="button" data-chat-del="${esc(p.id)}" style="background:none;border:none;color:#F87171;font-size:9.5px;font-weight:700;padding:0;cursor:pointer;line-height:1.1;">삭제</button>` : ''}<span style="font-size:9.5px;color:var(--quiet);line-height:1;">${esc(hm)}</span></div></div>${suggestCheckHtml}</div>`;
     }).join('') : `<div style="margin:auto;text-align:center;color:var(--quiet);font-size:13px;padding:30px 10px;">${isSuggest ? '익명으로도 편하게 건의해 보세요.' : '아직 메시지가 없어요. 첫 인사를 올려 보세요!'}</div>`;
 
     feed.innerHTML = html;
@@ -1545,13 +1622,14 @@
     }
     $$('[data-chat-img]').forEach((img) => img.addEventListener('click', () => {
       const p = (state.posts || []).find((x) => x.id === img.dataset.chatImg);
-      if (!p || !p.imageData) return;
-      openSheet(`<div class="sheet-head"><h3>사진 보기</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div><img src="${esc(p.imageData)}" style="width:100%;border-radius:12px;display:block;">`);
+      const src = postImgUrl(p);
+      if (!src) return;
+      openSheet(`<div class="sheet-head"><h3>사진 보기</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div><img src="${esc(src)}" style="width:100%;border-radius:12px;display:block;">`);
       $('#closeSheetBtn').addEventListener('click', closeSheet);
     }));
     $$('[data-chat-readers]').forEach((btn) => btn.addEventListener('click', async () => {
       try {
-        const res = await fetch(`api/posts/${encodeURIComponent(btn.dataset.chatReaders)}/readers`, { credentials: 'same-origin' });
+        const res = await fetchTimeout(`api/posts/${encodeURIComponent(btn.dataset.chatReaders)}/readers`, { credentials: 'same-origin' }, 10000);
         const d = await res.json();
         if (!d.ok) { toast(d.error || '조회 실패'); return; }
         const rd = (d.readBy || []).length ? d.readBy.map((n) => `<span style="display:inline-block;padding:4px 9px;border-radius:999px;background:rgba(74,222,128,0.14);color:#86EFAC;font-size:12px;font-weight:700;">${esc(n)}</span>`).join(' ') : '<span style="color:var(--quiet);font-size:12px;">아직 없음</span>';
@@ -1586,6 +1664,13 @@
     }));
   }
 
+  function resetChatInputHeight() {
+    const el = $('#chatMsgInput');
+    if (!el) return;
+    el.style.height = 'auto';
+    el.style.height = Math.min(Math.max(el.scrollHeight, 38), 120) + 'px';
+  }
+
   async function sendChatMessage() {
     if (effectiveMode() === 'preview') { toast('미리보기 모드에서는 보낼 수 없어요'); return; }
     const input = $('#chatMsgInput');
@@ -1596,19 +1681,21 @@
     try {
       await apiFetch('api/posts', {
         method: 'POST',
+        timeoutMs: 60000,
         body: JSON.stringify({
           channel: chatChannel,
-          title: text ? text.slice(0, 28) : '사진',
+          title: text ? text.replace(/\s*\n+\s*/g, ' ').slice(0, 28) : '사진',
           body: text,
           isAnon: chatChannel === 'suggestion' && !!($('#chatAnonChk')?.checked),
           imageData: chatPendingImage || '',
         })
       });
       input.value = '';
+      resetChatInputHeight();
       chatPendingImage = '';
       $('#chatImgPreviewWrap').style.display = 'none';
       $('#chatImgPreview').src = '';
-      await pollChatOnce();
+      await loadChatMessages(true);
       renderChat(effectiveMode(), true);
     } catch (e) {
       toast(e.message);
@@ -1644,7 +1731,7 @@
             ${(mode === 'owner' || p.isMine) ? `<button type="button" class="btn btn-sm btn-danger" style="min-height:34px;padding:0 9px;font-size:12px;" data-del-post="${esc(p.id)}">삭제</button>` : ''}
           </div>
         </div>
-        ${p.imageData ? `<img src="${esc(p.imageData)}" alt="첨부 사진" data-view-img="${esc(p.id)}" style="margin-top:10px;width:100%;max-height:320px;object-fit:cover;border-radius:12px;cursor:pointer;display:block;">` : ''}
+        ${postImgUrl(p) ? `<img src="${esc(postImgUrl(p))}" alt="첨부 사진" loading="lazy" data-view-img="${esc(p.id)}" style="margin-top:10px;width:100%;max-height:320px;object-fit:cover;border-radius:12px;cursor:pointer;display:block;">` : ''}
         ${p.body ? `<div style="margin-top:10px;font-size:14px;line-height:1.5;white-space:pre-wrap;color:var(--text);">${esc(p.body)}</div>` : ''}
         <div style="margin-top:12px;padding-top:10px;border-top:1px solid rgba(255,255,255,0.08);">
           ${(p.comments || []).length ? `<div style="display:flex;flex-direction:column;gap:6px;margin-bottom:8px;">
@@ -1667,14 +1754,15 @@
 
     $$('[data-view-img]').forEach((img) => img.addEventListener('click', () => {
       const post = (state.posts || []).find((x) => x.id === img.dataset.viewImg);
-      if (!post?.imageData) return;
+      const src = postImgUrl(post);
+      if (!src) return;
       openSheet(`
         <div class="sheet-head">
           <h3>${esc(post.title)}</h3>
           <button type="button" class="icon-btn" id="closeSheetBtn" aria-label="닫기"><svg class="glyph" aria-hidden="true"><use href="#glyph-x"></use></svg></button>
         </div>
-        <img src="${esc(post.imageData)}" alt="사진 크게 보기" style="width:100%;border-radius:12px;display:block;">
-        ${post.body ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;">${esc(post.body)}</p>` : ''}
+        <img src="${esc(src)}" alt="사진 크게 보기" style="width:100%;border-radius:12px;display:block;">
+        ${post.body ? `<p style="margin:12px 0 0;font-size:14px;line-height:1.5;white-space:pre-wrap;overflow-wrap:anywhere;">${esc(post.body)}</p>` : ''}
       `);
       $('#closeSheetBtn').addEventListener('click', closeSheet);
     }));
@@ -1718,7 +1806,9 @@
     const editing = existingPost && existingPost.id ? existingPost : null;
     const isSuggest = editing ? editing.channel === 'suggestion' : schedSubMode === 'suggest';
     const ch = isSuggest ? 'suggestion' : 'meeting';
-    let pickedImage = editing ? (editing.imageData || '') : '';
+    let pickedImage = '';
+    let removeImage = false;
+    let previewSrc = postImgUrl(editing);
     openSheet(`
       <div class="sheet-head">
         <h3>${editing ? (isSuggest ? '건의방 글 수정' : '활동방 글 수정') : (isSuggest ? '건의방 글쓰기' : '활동방 올리기')}</h3>
@@ -1729,8 +1819,8 @@
       <div class="field">
         <label for="bpPhoto">사진 첨부 (선택)</label>
         <input class="input" id="bpPhoto" type="file" accept="image/*" style="padding:8px;">
-        <div id="bpPhotoPreviewWrap" style="display:${pickedImage ? 'block' : 'none'};margin-top:8px;position:relative;">
-          <img id="bpPhotoPreview" src="${esc(pickedImage)}" alt="첨부 미리보기" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;">
+        <div id="bpPhotoPreviewWrap" style="display:${previewSrc ? 'block' : 'none'};margin-top:8px;position:relative;">
+          <img id="bpPhotoPreview" src="${esc(previewSrc)}" alt="첨부 미리보기" style="width:100%;max-height:200px;object-fit:cover;border-radius:10px;display:block;">
           <button type="button" class="btn btn-sm btn-danger" id="bpPhotoClear" style="position:absolute;top:6px;right:6px;min-height:30px;padding:0 10px;font-size:12px;">제거</button>
         </div>
       </div>
@@ -1755,6 +1845,8 @@
           c.width = w; c.height = h;
           c.getContext('2d').drawImage(img, 0, 0, w, h);
           pickedImage = c.toDataURL('image/jpeg', 0.78);
+          removeImage = false;
+          previewSrc = pickedImage;
           $('#bpPhotoPreview').src = pickedImage;
           $('#bpPhotoPreviewWrap').style.display = 'block';
         };
@@ -1764,25 +1856,31 @@
     });
     $('#bpPhotoClear').addEventListener('click', () => {
       pickedImage = '';
+      previewSrc = '';
+      removeImage = !!(editing && editing.hasImage);
       $('#bpPhoto').value = '';
       $('#bpPhotoPreviewWrap').style.display = 'none';
     });
     $('#saveBoardPostBtn').addEventListener('click', async () => {
       try {
         if (editing) {
+          const payload = {
+            title: $('#bpTitle').value.trim(),
+            body: $('#bpBody').value.trim()
+          };
+          if (pickedImage) payload.imageData = pickedImage;
+          else if (removeImage) payload.removeImage = true;
           await apiFetch(`api/posts/${encodeURIComponent(editing.id)}`, {
             method: 'PUT',
-            body: JSON.stringify({
-              title: $('#bpTitle').value.trim(),
-              body: $('#bpBody').value.trim(),
-              imageData: pickedImage
-            })
+            timeoutMs: 60000,
+            body: JSON.stringify(payload)
           });
           closeSheet(); await loadData(); toast('수정 완료!');
           return;
         }
         await apiFetch('api/posts', {
           method: 'POST',
+          timeoutMs: 60000,
           body: JSON.stringify({
             channel: ch,
             title: $('#bpTitle').value.trim(),
@@ -1802,16 +1900,18 @@
     const map = {};
     list.forEach((x) => {
       const v = String(x.vendor || '').trim() || '미입력';
-      if (!map[v]) map[v] = { vendor: v, count: 0, gross: 0, afterTax: 0, finalSum: 0 };
+      if (!map[v]) map[v] = { vendor: v, count: 0, gross: 0, afterTax: 0, quickFee: 0, finalSum: 0 };
       map[v].count += 1;
       map[v].gross += Number(x.gross) || 0;
       map[v].afterTax += Number(x.afterTax) || 0;
+      map[v].quickFee += Number(x.quickFee) || 0;
       map[v].finalSum += Number(x.finalSum) || 0;
     });
     const rows = Object.values(map).sort((a, b) => b.gross - a.gross);
     const totCount = list.length;
     const totGross = rows.reduce((s, r) => s + r.gross, 0);
     const totAfter = rows.reduce((s, r) => s + r.afterTax, 0);
+    const totQuick = rows.reduce((s, r) => s + r.quickFee, 0);
     const totFinal = rows.reduce((s, r) => s + r.finalSum, 0);
     const rowsHtml = rows.length ? rows.map((r) => `
       <div style="padding:10px 12px;border-radius:12px;background:var(--fill);border:1px solid rgba(255,255,255,0.07);margin-bottom:7px;">
@@ -1827,6 +1927,7 @@
           <span style="color:var(--quiet);">최종 마감정산</span>
           <b style="color:#E5C878;">${fmt(r.finalSum)}원</b>
         </div>
+        ${r.quickFee ? `<div style="display:flex;align-items:center;justify-content:space-between;font-size:11.5px;margin-top:2px;color:var(--quiet);font-variant-numeric:tabular-nums;"><span>퀵비 (참고)</span><span>${fmt(r.quickFee)}원</span></div>` : ''}
       </div>`).join('') : `<div class="empty" style="padding:16px 0;">이 달 등록된 개통 건이 없어요.</div>`;
     openSheet(`
       <div class="sheet-head">
@@ -1837,6 +1938,7 @@
         <div class="calc-line"><span>조회 범위</span><strong>${esc(dcBranch === 'ALL' ? '전체 4매장' : dcBranch)} (${totCount}건 · 거래처 ${rows.length}곳)</strong></div>
         <div class="calc-line"><span>총정산 합계</span><strong>${fmt(totGross)}원</strong></div>
         <div class="calc-line"><span>세금 85% 합계</span><strong>${fmt(totAfter)}원</strong></div>
+        <div class="calc-line" style="opacity:0.85;"><span>퀵비 합계 (참고)</span><strong>${fmt(totQuick)}원</strong></div>
         <div class="calc-line total"><span>최종 마감정산 합계</span><span>${fmt(totFinal)}원</span></div>
       </div>
       <div style="max-height:46vh;overflow-y:auto;margin-bottom:12px;">${rowsHtml}</div>
@@ -1848,7 +1950,7 @@
         `[하나컴퍼니 ${currentMonth} 거래처별 정산 - ${dcBranch === 'ALL' ? '전체' : dcBranch}]`,
         `합계: ${totCount}건 / 총정산 ${fmt(totGross)}원 / 최종마감 ${fmt(totFinal)}원`,
         '',
-        ...rows.map((r) => `- ${r.vendor}: ${r.count}건 | 총정산 ${fmt(r.gross)}원 | 최종마감 ${fmt(r.finalSum)}원`),
+        ...rows.map((r) => `- ${r.vendor}: ${r.count}건 | 총정산 ${fmt(r.gross)}원 | 최종마감 ${fmt(r.finalSum)}원${r.quickFee ? ` | 퀵비 ${fmt(r.quickFee)}원` : ''}`),
       ];
       openCopySheet(`${currentMonth} 거래처별 정산`, lines.join('\n'));
     });
@@ -1864,6 +1966,7 @@
     const cashSum = list.reduce((s, x) => s + (Number(x.cash) || 0), 0);
     const usedSum = list.reduce((s, x) => s + (Number(x.usedPhone) || 0), 0);
     const gradeSum = list.reduce((s, x) => s + (Number(x.grade) || 0), 0);
+    const quickSum = list.reduce((s, x) => s + (Number(x.quickFee) || 0), 0);
     const nextPaySum = list.reduce((s, x) => s + (Number(x.nextPay) || 0), 0);
     const finalSum = list.reduce((s, x) => s + (Number(x.finalSum) || 0), 0);
     const brRows = branches.map((br) => {
@@ -1891,6 +1994,7 @@
         <div class="calc-line"><span>- 그레이드 (X)</span><strong>-${fmt(gradeSum)}원</strong></div>
         <div class="calc-line"><span>- 익월대납 (Z)</span><strong>-${fmt(nextPaySum)}원</strong></div>
         <div class="calc-line total"><span>최종 마감정산 (AA)</span><span>${fmt(finalSum)}원</span></div>
+        <div class="calc-line" style="opacity:0.85;"><span>· 참고) 퀵비 합계 (Y · AA 미포함)</span><strong>${fmt(quickSum)}원</strong></div>
       </div>
       <div class="calc-box" style="margin-bottom:14px;">
         <div style="font-size:13px;font-weight:700;margin-bottom:6px;">매장별 따로 뺄 세금 (15%)</div>
@@ -1904,7 +2008,8 @@
         + `총정산: ${fmt(grossSum)}원\n`
         + `세금 85% 반영: ${fmt(afterTaxSum)}원\n`
         + `★ 따로 뺄 세금(15%): ${fmt(taxHoldSum)}원\n`
-        + `최종 마감정산(AA): ${fmt(finalSum)}원`;
+        + `최종 마감정산(AA): ${fmt(finalSum)}원\n`
+        + `퀵비 합계(참고): ${fmt(quickSum)}원`;
       openCopySheet(`${currentMonth} 세금 적립 내역`, txt);
     });
   }
@@ -1942,7 +2047,7 @@
         </div>
         <div class="row-right">
           <div class="row-amt" style="color:${x.finalSum >= 0 ? 'var(--text)' : 'var(--red)'};">${fmt(x.finalSum)}<small>원</small></div>
-          <div class="row-sub" style="display:flex;align-items:center;gap:6px;justify-content:flex-end;">세금85% ${fmt(x.afterTax)} <span class="edit-pill">수정</span></div>
+          <div class="row-sub" style="display:flex;align-items:center;gap:6px;justify-content:flex-end;flex-wrap:wrap;">세금85% ${fmt(x.afterTax)}${Number(x.quickFee) ? ` · 퀵비 ${fmt(x.quickFee)}` : ''} <span class="edit-pill">수정</span></div>
         </div>
       </div>`).join('') : `<div class="empty">아직 입력된 일마감 건이 없습니다.<br>위 <strong>개통 건 입력</strong> 버튼을 눌러 바로 등록하세요.</div>`;
 
@@ -2012,7 +2117,7 @@
       </div>
       <div class="grid-2">
         <div class="field"><label for="dcGrade">그레이드 (원)</label><input class="input" id="dcGrade" type="text" inputmode="text" value="${d.grade}"></div>
-        <div class="field"><label for="dcQuick">퀵비 (원)</label><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}"></div>
+        <div class="field"><label for="dcQuick">퀵비 (원, -가능)</label><div style="display:flex;gap:6px;"><input class="input" id="dcQuick" type="text" inputmode="text" value="${d.quickFee}" placeholder="예: 50000" style="flex:1;"><button type="button" class="btn btn-sm" data-flip-sign="#dcQuick" style="min-width:44px;padding:0;background:rgba(229,200,120,0.18);border:1px solid rgba(229,200,120,0.45);color:#E5C878;font-weight:700;">±</button></div></div>
       </div>
       <div class="field"><label for="dcNext">익월대납 (원)</label><input class="input" id="dcNext" type="text" inputmode="text" value="${d.nextPay}"></div>
       <div class="field"><label for="dcBank">페이백 계좌 (익월대납 입력 시 페이백 정리로 자동 연결)</label><input class="input" id="dcBank" value="${esc(d.bankAccount || '')}" placeholder="예: 국민은행 123456-78-901234"></div>
@@ -2071,7 +2176,8 @@
         <div class="calc-line"><span>총정산 (유심+R/B+추가+프리+부가)</span><strong>${fmt(gross)}원</strong></div>
         <div class="calc-line"><span>세금 뗀 후 (× 85%)</span><strong>${fmt(afterTax)}원</strong></div>
         <div class="calc-line"><span>추가지원금 · 유통망지원금</span><strong>${fmt((v.extraSubsidy || 0) + (v.dealerSubsidy || 0))}원</strong></div>
-        <div class="calc-line total"><span>최종 마감정산</span><span>${fmt(finalSum)}원</span></div>`;
+        <div class="calc-line total"><span>최종 마감정산</span><span>${fmt(finalSum)}원</span></div>
+        <div class="calc-line" style="opacity:0.8;"><span>퀵비 (참고 · 엑셀 AA 합계 미포함)</span><strong>${fmt(v.quickFee || 0)}원</strong></div>`;
     };
     updDc();
     ['#dcUsim','#dcRb','#dcExtra','#dcFree','#dcAddon','#dcCash','#dcUsed','#dcGrade','#dcQuick','#dcNext','#dcExtraSub','#dcDealerSub'].forEach((id) => $(id).addEventListener('input', updDc));
@@ -3433,8 +3539,8 @@
               <button type="button" class="edit-pill" data-edit-meet="${esc(m.id)}">수정</button>
             </div>
           </div>
-          ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-line;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
-          ${m.imageData ? `<img src="${esc(m.imageData)}" alt="회의록 사진" data-view-photo="${esc(m.id)}" style="display:block;width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-top:10px;cursor:pointer;border:1px solid rgba(255,255,255,0.10);">` : ''}
+          ${m.notes ? `<p class="muted-note" style="margin-top:10px;white-space:pre-wrap;overflow-wrap:anywhere;color:var(--text);font-size:14px;">${esc(m.notes)}</p>` : ''}
+          ${meetImgUrl(m) ? `<img src="${esc(meetImgUrl(m))}" alt="회의록 사진" loading="lazy" data-view-photo="${esc(m.id)}" style="display:block;width:100%;max-height:280px;object-fit:cover;border-radius:12px;margin-top:10px;cursor:pointer;border:1px solid rgba(255,255,255,0.10);">` : ''}
           ${acts.length ? `<div class="row-inner" style="margin-top:10px;">${actHtml}</div>` : ''}
         </div>`;
     }).join('') : `<div class="empty">아직 작성된 회의록이 없습니다.</div>`;
@@ -3442,10 +3548,11 @@
     $$('[data-view-photo]').forEach((img) => img.addEventListener('click', (e) => {
       e.stopPropagation();
       const obj = state.meetings.find((x) => x.id === img.dataset.viewPhoto);
-      if (!obj || !obj.imageData) return;
+      const src = meetImgUrl(obj);
+      if (!src) return;
       openSheet(`
         <div class="sheet-head"><h3>${esc(obj.title)} · 사진</h3><button type="button" class="icon-btn" id="closeSheetBtn">닫기</button></div>
-        <img src="${esc(obj.imageData)}" alt="회의록 사진" style="width:100%;border-radius:12px;display:block;">
+        <img src="${esc(src)}" alt="회의록 사진" style="width:100%;border-radius:12px;display:block;">
       `);
       $('#closeSheetBtn').addEventListener('click', closeSheet);
     }));
@@ -3479,15 +3586,21 @@
       <div class="field">
         <label for="mPhotoInput">회의 사진 첨부 (선택)</label>
         <input class="input" id="mPhotoInput" type="file" accept="image/*" style="padding:10px;">
-        <div id="mPhotoPreview" style="margin-top:8px;">${m.imageData ? `<img src="${esc(m.imageData)}" alt="첨부 미리보기" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;display:block;"><button type="button" class="btn btn-sm" id="mPhotoClear" style="margin-top:6px;width:100%;">사진 삭제</button>` : ''}</div>
+        <div id="mPhotoPreview" style="margin-top:8px;">${meetImgUrl(m) ? `<img src="${esc(meetImgUrl(m))}" alt="첨부 미리보기" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;display:block;"><button type="button" class="btn btn-sm" id="mPhotoClear" style="margin-top:6px;width:100%;">사진 삭제</button>` : ''}</div>
       </div>
       <div class="btn-row" style="margin-top:14px;">
         ${existing ? `<button type="button" class="btn btn-danger" id="delMeetBtn">삭제</button>` : ''}
         <button type="button" class="btn btn-key" id="saveMeetBtn" style="flex:1;">저장하기</button>
       </div>
     `);
-    let meetImgData = m.imageData || '';
-    const bindClear = () => $('#mPhotoClear')?.addEventListener('click', () => { meetImgData = ''; $('#mPhotoPreview').innerHTML = ''; $('#mPhotoInput').value = ''; });
+    let meetImgData = '';
+    let meetRemoveImage = false;
+    const bindClear = () => $('#mPhotoClear')?.addEventListener('click', () => {
+      meetImgData = '';
+      meetRemoveImage = !!(existing && existing.hasImage);
+      $('#mPhotoPreview').innerHTML = '';
+      $('#mPhotoInput').value = '';
+    });
     bindClear();
     $('#mPhotoInput').addEventListener('change', (ev) => {
       const f = ev.target.files && ev.target.files[0];
@@ -3503,6 +3616,7 @@
           cv.height = Math.round(img.height * scale);
           cv.getContext('2d').drawImage(img, 0, 0, cv.width, cv.height);
           meetImgData = cv.toDataURL('image/jpeg', 0.78);
+          meetRemoveImage = false;
           $('#mPhotoPreview').innerHTML = `<img src="${esc(meetImgData)}" alt="첨부 미리보기" style="width:100%;max-height:180px;object-fit:cover;border-radius:10px;display:block;"><button type="button" class="btn btn-sm" id="mPhotoClear" style="margin-top:6px;width:100%;">사진 삭제</button>`;
           bindClear();
         };
@@ -3521,7 +3635,10 @@
       const oldMap = {};
       (m.actions || []).forEach((a) => { oldMap[a.text] = a.done; });
       const actions = $('#mActions').value.split('\n').map((x) => x.trim()).filter(Boolean).map((text) => ({ text, done: Boolean(oldMap[text]) }));
-      await apiFetch('api/meeting', { method: 'POST', body: JSON.stringify({ id: m.id, title, date: $('#mDate').value, attendees: $('#mAttendees').value.trim(), notes: $('#mNotes').value.trim(), actions, imageData: meetImgData }) });
+      const payload = { id: m.id, title, date: $('#mDate').value, attendees: $('#mAttendees').value.trim(), notes: $('#mNotes').value.trim(), actions };
+      if (meetImgData) payload.imageData = meetImgData;
+      else if (meetRemoveImage) payload.removeImage = true;
+      await apiFetch('api/meeting', { method: 'POST', timeoutMs: 60000, body: JSON.stringify(payload) });
       closeSheet(); await loadData(); toast('회의록을 저장했어요');
     });
   }
@@ -3665,13 +3782,19 @@
     chatChannel = ch.dataset.ch;
     lastChatSig = '';
     renderChat(effectiveMode(), true);
-    pollChatOnce();
+    loadChatMessages(true);
     markChatRead(chatChannel);
   }));
   $('#chatSendBtn').addEventListener('click', sendChatMessage);
+  // textarea: 모바일에서는 엔터가 줄바꿈(\n). 데스크톱은 Ctrl/Cmd+Enter 로 전송한다.
   $('#chatMsgInput').addEventListener('keydown', (e) => {
-    if (e.key === 'Enter' && !e.isComposing) { e.preventDefault(); sendChatMessage(); }
+    if (e.key === 'Enter' && (e.ctrlKey || e.metaKey) && !e.isComposing) {
+      e.preventDefault();
+      sendChatMessage();
+    }
   });
+  $('#chatMsgInput').addEventListener('input', resetChatInputHeight);
+  resetChatInputHeight();
   $('#chatSendBtn').addEventListener('pointerdown', (e) => {
     e.preventDefault();
   });
@@ -3848,7 +3971,7 @@
   $('#importJsonBtn').addEventListener('click', openImportSheet);
   $('#exportJsonBtn').addEventListener('click', async () => {
     try {
-      const res = await fetch('/api/admin/export-json', { credentials: 'same-origin' });
+      const res = await fetchTimeout('/api/admin/export-json', { credentials: 'same-origin' }, 60000);
       if (!res.ok) { toast('백업 저장 실패'); return; }
       const blob = await res.blob();
       const d = new Date();
@@ -3868,11 +3991,29 @@
   $('#ownerLoginForm').addEventListener('submit', (e) => { e.preventDefault(); submitLogin('owner'); });
   $('#logoutBtn').addEventListener('click', logout);
 
-  document.addEventListener('visibilitychange', () => { if (!document.hidden && callerIsLoggedIn()) loadData(); });
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) {
+      // 백그라운드에서는 5초 채팅 폴링·15초 안읽음 폴링을 멈춘다.
+      stopChatPolling();
+      stopUnreadPolling();
+      return;
+    }
+    if (!callerIsLoggedIn()) return;
+    startUnreadPolling();
+    refreshUnreadBadges();
+    if (currentTab === 'chat' || currentTab === 'manager') startChatPolling();
+    if (Date.now() - lastLoadedAt > 60000) loadData();
+  });
+
+  $('#offlineRetryBtn')?.addEventListener('click', () => {
+    $('#offlineBox').style.display = 'none';
+    $('#loadingBox').style.display = 'block';
+    if (callerIsLoggedIn()) loadData(); else bootstrap();
+  });
 
   async function bootstrap() {
     try {
-      const res = await fetch('/api/auth/status');
+      const res = await fetchTimeout('/api/auth/status', {}, 12000);
       const auth = await res.json().catch(() => ({}));
       if (auth.authenticated) {
         hideLoginOverlay();
@@ -3884,8 +4025,9 @@
         setLoginTab('staff');
       }
     } catch (e) {
-      showLoginOverlay();
-      setLoginTab('staff');
+      // 무한 "불러오는 중" 대신 다시 시도 버튼을 보여준다.
+      $('#loadingBox').style.display = 'none';
+      $('#offlineBox').style.display = 'block';
     }
   }
   bootstrap();

@@ -1,11 +1,15 @@
+import base64
 import datetime
 import hmac
 import json
 import os
 import secrets
 import sqlite3
+import threading
 import time
 from flask import Flask, jsonify, request, send_from_directory, session
+
+APP_VERSION = "2027-01-02.1"
 
 BASE_DIR = os.path.dirname(os.path.abspath(__file__))
 STATIC_DIR = os.path.join(BASE_DIR, "static")
@@ -54,6 +58,11 @@ def resolve_db_path():
 DB_PATH = resolve_db_path()
 KST = datetime.timezone(datetime.timedelta(hours=9))
 
+# DB 초기화(테이블 생성·마이그레이션·샘플 시딩)는 프로세스당 DB 경로별로 한 번만 실행한다.
+# 예전에는 /api/* 요청마다 executescript + PRAGMA table_info + commit 을 반복해 체감 지연이 있었다.
+_INIT_LOCK = threading.Lock()
+_INITIALIZED_DBS = set()
+
 def now_kst():
     return datetime.datetime.now(KST)
 
@@ -69,16 +78,34 @@ def hm_kst():
 def get_conn():
     conn = sqlite3.connect(DB_PATH, timeout=8)
     conn.row_factory = sqlite3.Row
-    conn.execute("PRAGMA journal_mode=WAL;")
+    # WAL 모드는 DB 파일에 영구 저장되며 _init_db_uncached()에서 한 번 설정한다.
+    # 연결마다 journal_mode 를 다시 쓰면 불필요한 잠금을 잡으므로 busy_timeout 만 보강한다.
+    conn.execute("PRAGMA busy_timeout=8000;")
     return conn
 
 
 BRANCHES = ["본점", "와동2호점", "도일점", "선부점"]
 
+# 목록 응답용 posts 컬럼: base64 image_data 본문은 빼고 존재 여부·버전(length)만 가져온다.
+POST_LIST_COLS = "id, channel, author_name, author_user, is_anon, title, body, status, created_at, length(image_data) AS image_len"
+
 
 def init_db():
+    """Initialize/migrate the SQLite DB once per DB path per process (thread-safe)."""
+    path = os.path.abspath(DB_PATH)
+    if path in _INITIALIZED_DBS:
+        return
+    with _INIT_LOCK:
+        if path in _INITIALIZED_DBS:
+            return
+        _init_db_uncached()
+        _INITIALIZED_DBS.add(path)
+
+
+def _init_db_uncached():
     conn = get_conn()
     try:
+        conn.execute("PRAGMA journal_mode=WAL;")
         conn.executescript(
             """
             CREATE TABLE IF NOT EXISTS meta (
@@ -271,6 +298,15 @@ def init_db():
                 last_read_ts TEXT NOT NULL DEFAULT '',
                 PRIMARY KEY (role, user_id, channel)
             );
+            -- 조회 경로(월별 일마감·채팅 폴링·안읽음 집계)에 맞춘 인덱스
+            CREATE INDEX IF NOT EXISTS idx_daily_closes_month ON daily_closes(month);
+            CREATE INDEX IF NOT EXISTS idx_daily_closes_month_branch ON daily_closes(month, branch);
+            CREATE INDEX IF NOT EXISTS idx_posts_channel_created ON posts(channel, created_at);
+            CREATE INDEX IF NOT EXISTS idx_posts_created ON posts(created_at);
+            CREATE INDEX IF NOT EXISTS idx_post_comments_post ON post_comments(post_id, created_at);
+            CREATE INDEX IF NOT EXISTS idx_paybacks_month ON paybacks(month);
+            CREATE INDEX IF NOT EXISTS idx_schedules_date ON schedules(date);
+            CREATE INDEX IF NOT EXISTS idx_gacha_draws_month ON gacha_draws(month);
             """
         )
         # Lightweight migration for DBs created before pnl_branch.tax / .payback existed
@@ -443,6 +479,8 @@ def calc_daily_close(d):
     gross = usim + rb + extra + free + addon
     # Exact Excel match: positive gross -> 85% after tax; negative refund/clawback stays 100% verbatim
     after_tax = round(gross * 0.85) if gross > 0 else gross
+    # 원본 엑셀 AA(합계) 수식 = U+V+W-X-Z (세금뗀후 + 현금 + 중고폰 - 그레이드 - 익월대납).
+    # 엑셀 Y열 '퀵비'(quick_fee)는 입력·보관하지만 AA 수식에는 포함되지 않아 기존 계산을 그대로 유지한다.
     final_sum = after_tax + cash + used_phone - grade - next_pay
     return usim, rb, extra, free, addon, cash, used_phone, grade, quick_fee, next_pay, gross, after_tax, final_sum
 
@@ -562,6 +600,9 @@ def meet_to_dict(r):
         actions = json.loads(r["actions_json"] or "[]")
     except Exception:
         actions = []
+    keys = r.keys()
+    image_data = (r["image_data"] if "image_data" in keys else "") or ""
+    image_len = int(r["image_len"] or 0) if "image_len" in keys else len(image_data)
     return {
         "id": r["id"],
         "date": r["date"],
@@ -569,7 +610,10 @@ def meet_to_dict(r):
         "attendees": r["attendees"],
         "notes": r["notes"],
         "actions": actions,
-        "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
+        # 목록 응답에는 base64 본문을 싣지 않고, /api/meetings/<id>/image 로 따로 받는다.
+        "imageData": image_data,
+        "hasImage": bool(image_len or image_data),
+        "imageVer": int(image_len or len(image_data) or 0),
     }
 
 
@@ -701,6 +745,7 @@ def api_health():
         total_mb = used_mb = free_mb = used_pct = 0.0
     return jsonify(
         ok=True,
+        version=APP_VERSION,
         dbMb=db_mb,
         diskTotalMb=total_mb,
         diskUsedMb=used_mb,
@@ -801,7 +846,9 @@ def api_me():
         ]
         meets = [
             meet_to_dict(r)
-            for r in conn.execute("SELECT * FROM meetings ORDER BY date DESC, id DESC").fetchall()
+            for r in conn.execute(
+                "SELECT id, date, title, attendees, notes, actions_json, length(image_data) AS image_len FROM meetings ORDER BY date DESC, id DESC"
+            ).fetchall()
         ]
         promos = []
         agg_cache = {}
@@ -945,7 +992,7 @@ def api_me():
             ).fetchall()
             daily_closes = [dc_to_dict(r) for r in dc_rows]
             post_rows = conn.execute(
-                "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
+                f"SELECT {POST_LIST_COLS} FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
             ).fetchall()
             cmt_rows = conn.execute(
                 "SELECT * FROM post_comments ORDER BY created_at ASC, id ASC"
@@ -970,7 +1017,9 @@ def api_me():
                     "title": r["title"],
                     "body": r["body"],
                     "status": r["status"],
-                    "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
+                    "imageData": "",
+                    "hasImage": bool(r["image_len"]),
+                    "imageVer": int(r["image_len"] or 0),
                     "createdAt": r["created_at"],
                     "comments": cmt_map.get(r["id"], []),
                 }
@@ -1041,11 +1090,11 @@ def api_me():
         can_mgr = _can_access_manager_room(conn, role, user_id)
         if can_mgr:
             post_rows = conn.execute(
-                "SELECT * FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
+                f"SELECT {POST_LIST_COLS} FROM posts ORDER BY created_at DESC, id DESC LIMIT 120"
             ).fetchall()
         else:
             post_rows = conn.execute(
-                "SELECT * FROM posts WHERE channel != 'manager' ORDER BY created_at DESC, id DESC LIMIT 120"
+                f"SELECT {POST_LIST_COLS} FROM posts WHERE channel != 'manager' ORDER BY created_at DESC, id DESC LIMIT 120"
             ).fetchall()
         cmt_rows = conn.execute(
             "SELECT * FROM post_comments ORDER BY created_at ASC, id ASC"
@@ -1069,7 +1118,9 @@ def api_me():
                 "title": r["title"],
                 "body": r["body"],
                 "status": r["status"],
-                "imageData": (r["image_data"] if "image_data" in r.keys() else "") or "",
+                "imageData": "",
+                "hasImage": bool(r["image_len"]),
+                "imageVer": int(r["image_len"] or 0),
                 "createdAt": r["created_at"],
                 "comments": cmt_map.get(r["id"], []),
             }
@@ -1617,11 +1668,23 @@ def api_meeting_save():
         for a in actions
         if isinstance(a, dict) and str(a.get("text", "")).strip()
     ]
-    image_data = str(d.get("imageData", "")).strip()
+    image_data = str(d.get("imageData", "") or "").strip()
+    remove_image = bool(d.get("removeImage"))
     if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_500_000):
         return jsonify(ok=False, error="사진은 2MB 이하 이미지 파일만 올릴 수 있습니다."), 400
     conn = get_conn()
     try:
+        # 목록 응답은 사진 본문을 빼고 내려가므로, 수정 요청에 새 사진도 removeImage 도 없으면
+        # 기존 사진을 그대로 보존한다(체크박스 토글 등 부분 수정이 사진을 지우지 않도록).
+        existing = conn.execute("SELECT image_data FROM meetings WHERE id=?", (mid,)).fetchone()
+        if remove_image:
+            final_image = ""
+        elif image_data:
+            final_image = image_data
+        elif existing is not None:
+            final_image = existing["image_data"] or ""
+        else:
+            final_image = ""
         conn.execute(
             """INSERT INTO meetings (id, date, title, attendees, notes, actions_json, image_data)
                VALUES (?, ?, ?, ?, ?, ?, ?)
@@ -1636,7 +1699,7 @@ def api_meeting_save():
                 str(d.get("attendees", "")).strip(),
                 str(d.get("notes", "")).strip(),
                 json.dumps(clean_actions, ensure_ascii=False),
-                image_data,
+                final_image,
             ),
         )
         conn.commit()
@@ -1921,16 +1984,16 @@ def api_posts_list():
             return jsonify(ok=False, error="초대된 점장만 열람할 수 있습니다."), 403
         if ch in ("meeting", "suggestion", "manager"):
             rows = conn.execute(
-                "SELECT * FROM posts WHERE channel=? ORDER BY created_at ASC, id ASC LIMIT 200",
+                f"SELECT {POST_LIST_COLS} FROM posts WHERE channel=? ORDER BY created_at ASC, id ASC LIMIT 200",
                 (ch,),
             ).fetchall()
         elif can_mgr:
             rows = conn.execute(
-                "SELECT * FROM posts ORDER BY created_at ASC, id ASC LIMIT 300"
+                f"SELECT {POST_LIST_COLS} FROM posts ORDER BY created_at ASC, id ASC LIMIT 300"
             ).fetchall()
         else:
             rows = conn.execute(
-                "SELECT * FROM posts WHERE channel != 'manager' ORDER BY created_at ASC, id ASC LIMIT 300"
+                f"SELECT {POST_LIST_COLS} FROM posts WHERE channel != 'manager' ORDER BY created_at ASC, id ASC LIMIT 300"
             ).fetchall()
         # Preload read watermarks & audience for KakaoTalk-style unread count per message
         audience_rows = []
@@ -1977,7 +2040,9 @@ def api_posts_list():
                 "title": r["title"],
                 "body": r["body"],
                 "status": r["status"],
-                "imageData": r["image_data"] or "",
+                "imageData": "",
+                "hasImage": bool(r["image_len"]),
+                "imageVer": int(r["image_len"] or 0),
                 "createdAt": r["created_at"],
                 "unreadCount": unread_cnt,
                 "readCount": read_cnt,
@@ -1985,6 +2050,70 @@ def api_posts_list():
         return jsonify(ok=True, posts=out)
     finally:
         conn.close()
+
+
+@app.get("/api/posts/<pid>/image")
+def api_post_image(pid):
+    """Serve a post's attached photo separately so chat polling never re-downloads base64 images."""
+    init_db()
+    role = caller_role()
+    user_id = caller_user()
+    if not role:
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    conn = get_conn()
+    try:
+        r = conn.execute("SELECT channel, image_data FROM posts WHERE id=?", (pid,)).fetchone()
+        if not r:
+            return jsonify(ok=False, error="사진을 찾을 수 없습니다."), 404
+        if r["channel"] == "manager" and not _can_access_manager_room(conn, role, user_id):
+            return jsonify(ok=False, error="접근 권한이 없습니다."), 403
+        return _image_response(r["image_data"] or "", f"post-{pid}-{len(r['image_data'] or '')}")
+    finally:
+        conn.close()
+
+
+@app.get("/api/meetings/<mid>/image")
+def api_meeting_image(mid):
+    """Serve a meeting's attached photo separately from the /api/me payload."""
+    init_db()
+    if not caller_role():
+        return jsonify(ok=False, error="로그인이 필요합니다."), 401
+    conn = get_conn()
+    try:
+        r = conn.execute("SELECT image_data FROM meetings WHERE id=?", (mid,)).fetchone()
+        if not r:
+            return jsonify(ok=False, error="사진을 찾을 수 없습니다."), 404
+        return _image_response(r["image_data"] or "", f"meet-{mid}-{len(r['image_data'] or '')}")
+    finally:
+        conn.close()
+
+
+def _extract_image_bytes(image_data):
+    s = (image_data or "").strip()
+    if not s.startswith("data:image/") or "," not in s:
+        return None, ""
+    head, b64 = s.split(",", 1)
+    mime = head[5:].split(";", 1)[0] or "image/jpeg"
+    try:
+        return base64.b64decode(b64), mime
+    except Exception:
+        return None, ""
+
+
+def _image_response(image_data, etag_seed):
+    raw, mime = _extract_image_bytes(image_data)
+    if not raw:
+        return jsonify(ok=False, error="사진이 없습니다."), 404
+    etag = f'"{etag_seed}"'
+    if request.headers.get("If-None-Match") == etag:
+        resp = app.response_class(status=304)
+        resp.headers["ETag"] = etag
+        resp.headers["Cache-Control"] = "private, max-age=86400"
+        return resp
+    resp = app.response_class(raw, mimetype=mime)
+    resp.headers["Cache-Control"] = "private, max-age=86400"
+    resp.headers["ETag"] = etag
+    return resp
 
 
 @app.get("/api/posts/<pid>/readers")
@@ -2494,21 +2623,29 @@ def api_post_update(pid):
     d = request.get_json(silent=True) or {}
     title = str(d.get("title", "")).strip()
     body = str(d.get("body", "")).strip()
-    image_data = str(d.get("imageData", "")).strip()
+    image_data = str(d.get("imageData", "") or "").strip()
+    remove_image = bool(d.get("removeImage"))
     if not title:
         return jsonify(ok=False, error="제목을 입력해 주세요."), 400
     if image_data and (not image_data.startswith("data:image/") or len(image_data) > 2_500_000):
         return jsonify(ok=False, error="사진은 2MB 이하 이미지 파일만 올릴 수 있습니다."), 400
     conn = get_conn()
     try:
-        row = conn.execute("SELECT id, author_user FROM posts WHERE id=?", (pid,)).fetchone()
+        row = conn.execute("SELECT id, author_user, image_data FROM posts WHERE id=?", (pid,)).fetchone()
         if not row:
             return jsonify(ok=False, error="글을 찾을 수 없습니다."), 404
         if role != "owner" and row["author_user"] != user_id:
             return jsonify(ok=False, error="본인이 작성한 글만 수정할 수 있습니다."), 403
+        # 새 사진도 삭제 플래그도 없으면 기존 사진 유지(목록에서 받은 imageData="" 로 지워지지 않게)
+        if remove_image:
+            final_image = ""
+        elif image_data:
+            final_image = image_data
+        else:
+            final_image = row["image_data"] or ""
         conn.execute(
             "UPDATE posts SET title=?, body=?, image_data=? WHERE id=?",
-            (title, body, image_data, pid),
+            (title, body, final_image, pid),
         )
         conn.commit()
         return jsonify(ok=True, id=pid)
@@ -2550,7 +2687,11 @@ def api_recalc_daily_close():
         for r in rows:
             gross = r["usim"] + r["rb"] + r["extra"] + r["free"] + r["addon"]
             after_tax = round(gross * 0.85) if gross > 0 else gross
-            final_sum = after_tax + r["cash"] + r["used_phone"] - r["grade"] - r["next_pay"]
+            keys = r.keys()
+            extra_sub = int(r["extra_subsidy"] or 0) if "extra_subsidy" in keys else 0
+            dealer_sub = int(r["dealer_subsidy"] or 0) if "dealer_subsidy" in keys else 0
+            # 저장(/api/daily-close)과 동일한 공식. 퀵비(quick_fee)는 엑셀 AA 수식처럼 최종합계에 넣지 않는다.
+            final_sum = after_tax + r["cash"] + r["used_phone"] - r["grade"] - r["next_pay"] + extra_sub + dealer_sub
             conn.execute(
                 "UPDATE daily_closes SET gross=?, after_tax=?, final_sum=? WHERE id=?",
                 (gross, after_tax, final_sum, r["id"]),
